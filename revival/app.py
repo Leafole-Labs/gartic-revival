@@ -1,0 +1,114 @@
+import asyncio
+import secrets
+import sqlite3
+from contextlib import suppress
+from urllib.parse import urlsplit
+
+from aiohttp import web
+
+from .config import STATIC, Settings
+from .routes import routes
+from .services import SERVICES, Services
+from .util import log
+from .websocket import socket
+from . import accounts, rooms, community
+from .api import routes as api_routes
+from .engine import timers
+
+REQUEST_ID = web.RequestKey("rid", str)
+
+
+@web.middleware
+async def errors(request, handler):
+    rid = secrets.token_hex(8)
+    request[REQUEST_ID] = rid
+    origin = request.headers.get("Origin")
+    settings = request.app[SERVICES].settings
+    try:
+        origin_url = urlsplit(settings.origin)
+        if request.host.split(":")[0].lower() != origin_url.hostname:
+            raise web.HTTPForbidden()
+        if settings.production and request.host.lower() != origin_url.netloc.lower():
+            raise web.HTTPForbidden()
+        if (origin is not None or request.method not in ("GET", "HEAD")) and origin != settings.origin:
+            raise web.HTTPForbidden()
+        if request.headers.get("Sec-Fetch-Site") == "cross-site" and request.path.startswith(("/api/","/ws/")):
+            raise web.HTTPForbidden()
+        return await handler(request)
+    except web.HTTPException as exc:
+        status = exc.status
+        headers = {"Allow": exc.headers["Allow"]} if "Allow" in exc.headers else {}
+    except Exception as exc:
+        status = 503 if isinstance(exc, sqlite3.Error) else 500
+        headers = {}
+        log("error", requestId=rid, kind=type(exc).__name__)
+    return web.json_response({"error": f"http_{status}", "requestId": rid},
+                             status=status, headers=headers)
+
+
+async def prepare(request, response):
+    rid = request.get(REQUEST_ID, "")
+    response.headers.update({
+        "X-Request-ID": rid, "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+        "Content-Security-Policy": "default-src 'self'; connect-src 'self' " +
+        request.app[SERVICES].settings.origin.replace("http", "ws", 1) +
+        "; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
+    })
+    log("http", requestId=rid, status=response.status, method=request.method)
+
+
+async def maintenance(service):
+    while True:
+        await asyncio.sleep(86400)
+        try:
+            await service.cleanup()
+        except (sqlite3.Error,OSError) as exc:
+            log("maintenance_failed", kind=type(exc).__name__)
+
+
+async def lifecycle(app):
+    service = app[SERVICES]
+    async with service.db:
+        await service.cleanup()
+        task = asyncio.create_task(maintenance(service))
+        ticker = asyncio.create_task(timers(service))
+        log("started", origin=service.settings.origin)
+        try:
+            yield
+        finally:
+            task.cancel()
+            ticker.cancel()
+            with suppress(asyncio.CancelledError):
+                await ticker
+            with suppress(asyncio.CancelledError):
+                await task
+    log("stopped")
+
+
+async def shutdown(app):
+    service = app[SERVICES]
+    await asyncio.gather(*(service.disconnect(sid, 1001) for sid in list(service.clients)))
+
+
+def create_app(settings=None):
+    app = web.Application(middlewares=[errors], client_max_size=2810001)
+    app[SERVICES] = Services(settings or Settings.load())
+    app.cleanup_ctx.append(lifecycle)
+    app.on_shutdown.append(shutdown)
+    app.on_response_prepare.append(prepare)
+    app.add_routes(routes)
+    app.add_routes(api_routes)
+    app.router.add_get("/ws/v1", socket)
+    assets = {path.relative_to(STATIC).as_posix(): path for path in STATIC.rglob("*")
+              if path.is_file() and path.resolve().is_relative_to(STATIC)
+              and path.suffix in {".js", ".css", ".png", ".svg", ".gif"}}
+
+    async def resource(request):
+        path = assets.get(request.match_info["filename"])
+        if path is None or not path.is_file():
+            raise web.HTTPNotFound()
+        return web.FileResponse(path)
+
+    app.router.add_get("/static/{filename:.*}", resource)
+    return app

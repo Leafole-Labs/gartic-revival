@@ -1,0 +1,356 @@
+{
+  "environment": {
+    "python": "3.12.10",
+    "platform": "win32",
+    "started_utc": "2026-12-30T19:11:54.036919+00:00",
+    "version": "0.6.0",
+    "finished_utc": "2026-12-30T19:12:57.144650+00:00"
+  },
+  "stages": [
+    {
+      "stage": 1,
+      "clients": 4,
+      "rooms": 1,
+      "websockets": 4,
+      "duration_seconds": 14.31,
+      "activity_seconds": 8,
+      "draw_batches": 200,
+      "chat_sent": 4,
+      "guesses_sent": 6,
+      "messages_received": 1105,
+      "echo_ms": {
+        "count": 200,
+        "mean": 1.15,
+        "p50": 1.04,
+        "p95": 1.74,
+        "p99": 2.31,
+        "max": 8.17
+      },
+      "phase_delay_ms": {
+        "count": 4,
+        "mean": 62.74,
+        "p50": 62.74,
+        "p95": 62.76,
+        "p99": 62.76,
+        "max": 62.76
+      },
+      "http_query_ms": {
+        "count": 26,
+        "mean": 14.79,
+        "p50": 10.58,
+        "p95": 28.19,
+        "p99": 56.35,
+        "max": 56.35
+      },
+      "cpu_percent_one_core": 1.09,
+      "memory_rss_peak_bytes": 58875904,
+      "memory_rss_peak_mb": 56.1,
+      "protocol_errors": [],
+      "room_errors": [],
+      "rooms_diverged": 0,
+      "rooms_detail": [
+        {
+          "index": 0,
+          "code": "0F7bqUlE5bTA001CisFxpQ",
+          "success": true,
+          "board_ok": true,
+          "state_ok": true,
+          "sent_strokes": 8,
+          "sent_points": 392,
+          "board_strokes": 8,
+          "board_points": 392,
+          "error": null
+        }
+      ],
+      "success": true,
+      "db_bytes": 4096,
+      "wal_bytes": 2970552
+    },
+    {
+      "stage": 2,
+      "clients": 32,
+      "rooms": 4,
+      "websockets": 32,
+      "duration_seconds": 18.69,
+      "activity_seconds": 12,
+      "draw_batches": 1204,
+      "chat_sent": 20,
+      "guesses_sent": 32,
+      "messages_received": 11832,
+      "echo_ms": {
+        "count": 1204,
+        "mean": 1.79,
+        "p50": 1.53,
+        "p95": 3.53,
+        "p99": 5.49,
+        "max": 11.61
+      },
+      "phase_delay_ms": {
+        "count": 32,
+        "mean": 108.14,
+        "p50": 76.35,
+        "p95": 191.5,
+        "p99": 191.53,
+        "max": 191.53
+      },
+      "http_query_ms": {
+        "count": 35,
+        "mean": 20.71,
+        "p50": 13.83,
+        "p95": 43.6,
+        "p99": 179.28,
+        "max": 179.28
+      },
+      "cpu_percent_one_core": 5.94,
+      "memory_rss_peak_bytes": 58875904,
+      "memory_rss_peak_mb": 56.1,
+      "protocol_errors": [],
+      "room_errors": [],
+      "rooms_diverged": 0,
+      "rooms_detail": [
+        {
+          "index": 0,
+          "code": "nhHzY9w1ef_PgUIDQ0Qyhg",
+          "success": true,
+          "board_ok": true,
+          "state_ok": true,
+          "sent_strokes": 13,
+          "sent_points": 589,
+          "board_strokes": 13,
+          "board_points": 589,
+          "error": null
+        },
+        {
+          "index": 1,
+          "code": "gLcuq9N5ANVo5ZFrMLRfZg",
+          "success": true,
+          "board_ok": true,
+          "state_ok": true,
+          "sent_strokes": 13,
+          "sent_points": 589,
+          "board_strokes": 13,
+          "board_points": 589,
+          "error": null
+        },
+        {
+          "index": 2,
+          "code": "IAdDa3GKAguZpRjq0O-n_g",
+          "success": true,
+          "board_ok": true,
+          "state_ok": true,
+          "sent_strokes": 13,
+          "sent_points": 589,
+          "board_strokes": 13,
+          "board_points": 589,
+          "error": null
+        },
+        {
+          "index": 3,
+          "code": "Bjzm_kuwAocCGVIbBGoNqA",
+          "success": true,
+          "board_ok": true,
+          "state_ok": true,
+          "sent_strokes": 13,
+          "sent_points": 589,
+          "board_strokes": 13,
+          "board_points": 589,
+          "error": null
+        }
+      ],
+      "success": true,
+      "db_bytes": 577536,
+      "wal_bytes": 4144752
+    },
+    {
+      "stage": 3,
+      "clients": 80,
+      "rooms": 10,
+      "websockets": 80,
+      "duration_seconds": 27.54,
+      "activity_seconds": 20,
+      "draw_batches": 5006,
+      "chat_sent": 80,
+      "guesses_sent": 140,
+      "messages_received": 47964,
+      "echo_ms": {
+        "count": 5006,
+        "mean": 3.46,
+        "p50": 2.93,
+        "p95": 7.44,
+        "p99": 13.49,
+        "max": 30.44
+      },
+      "phase_delay_ms": {
+        "count": 80,
+        "mean": 156.52,
+        "p50": 148.61,
+        "p95": 241.24,
+        "p99": 241.98,
+        "max": 241.98
+      },
+      "http_query_ms": {
+        "count": 50,
+        "mean": 33.89,
+        "p50": 19.41,
+        "p95": 54.73,
+        "p99": 383.43,
+        "max": 383.43
+      },
+      "cpu_percent_one_core": 11.52,
+      "memory_rss_peak_bytes": 63774720,
+      "memory_rss_peak_mb": 60.8,
+      "protocol_errors": [],
+      "room_errors": [],
+      "rooms_diverged": 0,
+      "rooms_detail": [
+        {
+          "index": 0,
+          "code": "_S3zp0i-q_7h7ffi_0sFxQ",
+          "success": true,
+          "board_ok": true,
+          "state_ok": true,
+          "sent_strokes": 20,
+          "sent_points": 980,
+          "board_strokes": 20,
+          "board_points": 980,
+          "error": null
+        },
+        {
+          "index": 1,
+          "code": "h6dNkVkyjs-Ql9jjzA3ADA",
+          "success": true,
+          "board_ok": true,
+          "state_ok": true,
+          "sent_strokes": 20,
+          "sent_points": 980,
+          "board_strokes": 20,
+          "board_points": 980,
+          "error": null
+        },
+        {
+          "index": 2,
+          "code": "pqev8DXPrcBMwlrK6Lwi1g",
+          "success": true,
+          "board_ok": true,
+          "state_ok": true,
+          "sent_strokes": 21,
+          "sent_points": 981,
+          "board_strokes": 21,
+          "board_points": 981,
+          "error": null
+        },
+        {
+          "index": 3,
+          "code": "Y7pmQFsSwqGRR-o2tAHsBw",
+          "success": true,
+          "board_ok": true,
+          "state_ok": true,
+          "sent_strokes": 21,
+          "sent_points": 981,
+          "board_strokes": 21,
+          "board_points": 981,
+          "error": null
+        },
+        {
+          "index": 4,
+          "code": "LBVB1nPJ0Zy55dvPGp1q-Q",
+          "success": true,
+          "board_ok": true,
+          "state_ok": true,
+          "sent_strokes": 21,
+          "sent_points": 981,
+          "board_strokes": 21,
+          "board_points": 981,
+          "error": null
+        },
+        {
+          "index": 5,
+          "code": "SPcOGJImeWyQ5IQLCB63Nw",
+          "success": true,
+          "board_ok": true,
+          "state_ok": true,
+          "sent_strokes": 21,
+          "sent_points": 981,
+          "board_strokes": 21,
+          "board_points": 981,
+          "error": null
+        },
+        {
+          "index": 6,
+          "code": "wnQCaYRj6bpevazN2xU4HA",
+          "success": true,
+          "board_ok": true,
+          "state_ok": true,
+          "sent_strokes": 20,
+          "sent_points": 980,
+          "board_strokes": 20,
+          "board_points": 980,
+          "error": null
+        },
+        {
+          "index": 7,
+          "code": "erv5W4-f8DiNf8dGWeq74Q",
+          "success": true,
+          "board_ok": true,
+          "state_ok": true,
+          "sent_strokes": 20,
+          "sent_points": 980,
+          "board_strokes": 20,
+          "board_points": 980,
+          "error": null
+        },
+        {
+          "index": 8,
+          "code": "Q4REryndPXJ_2o5lGkam6Q",
+          "success": true,
+          "board_ok": true,
+          "state_ok": true,
+          "sent_strokes": 21,
+          "sent_points": 981,
+          "board_strokes": 21,
+          "board_points": 981,
+          "error": null
+        },
+        {
+          "index": 9,
+          "code": "0cSwyfBIPDeW7nUo_vzH_g",
+          "success": true,
+          "board_ok": true,
+          "state_ok": true,
+          "sent_strokes": 21,
+          "sent_points": 981,
+          "board_strokes": 21,
+          "board_points": 981,
+          "error": null
+        }
+      ],
+      "success": true,
+      "db_bytes": 622592,
+      "wal_bytes": 4144752
+    }
+  ],
+  "summary": {
+    "all_stages_success": true,
+    "max_clients": 80,
+    "max_websockets": 80,
+    "echo_p95_ms": {
+      "1": 1.74,
+      "2": 3.53,
+      "3": 7.44
+    },
+    "phase_p95_ms": {
+      "1": 62.76,
+      "2": 191.5,
+      "3": 241.24
+    },
+    "p14_reference": {
+      "rooms": 10,
+      "participants_per_room": 8,
+      "duration_minutes": 15,
+      "p95_echo_limit_ms": 250,
+      "p95_phase_limit_ms": 500
+    },
+    "full_p14_executed": false,
+    "note": "Ensaio progressivo reduzido (10 salas x 8 por 20 s no maior estágio); o ensaio contínuo de 15 min da matriz P14 não foi executado."
+  }
+}

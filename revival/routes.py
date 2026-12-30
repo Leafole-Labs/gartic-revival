@@ -1,0 +1,83 @@
+from aiohttp import web
+
+from . import VERSION
+from .config import STATIC
+from .services import SERVICES
+from .util import now, limit, Invalid, client_ip
+
+routes = web.RouteTableDef()
+
+
+@routes.get("/")
+@routes.get("/sala/{code}")
+@routes.get("/jogar/{code}")
+@routes.get("/perfil/{login}")
+@routes.get("/meus-desenhos/")
+@routes.get("/praticar/")
+@routes.get("/mural-jogo/")
+@routes.get("/rank/dia/")
+@routes.get("/moderacao/")
+@routes.get("/sobre/")
+@routes.get("/cadastro/")
+@routes.get("/contato/")
+@routes.get("/destaques/")
+async def index(request):
+    return web.FileResponse(STATIC / "index.html")
+
+
+@routes.get("/diagnostico/")
+async def diagnostic_page(request):
+    return web.FileResponse(STATIC / "diagnostic.html")
+
+
+@routes.get("/health")
+async def health(request):
+    await request.app[SERVICES].db.query("SELECT 1 FROM schema_migrations")
+    return web.json_response({"status": "ok", "version": VERSION})
+
+
+@routes.get("/api/v1/diagnostics")
+async def diagnostics(request):
+    db = request.app[SERVICES].db
+    rows = await db.query("""SELECT max(version), (SELECT journal_mode FROM pragma_journal_mode),
+        (SELECT foreign_keys FROM pragma_foreign_keys) FROM schema_migrations""")
+    version, journal, fk = rows[0]
+    return web.json_response({"schema": version, "journal": journal, "foreignKeys": bool(fk)})
+
+
+@routes.get("/api/v1/session")
+async def session(request):
+    service = request.app[SERVICES]
+    secret = request.cookies.get("sid")
+    csrf = request.cookies.get("csrf", "")
+    current = await service.sessions.lookup(secret, csrf)
+    if not current:
+        try:
+            limit(service, ("sessions", client_ip(request, service.settings)), 60, 60)
+        except Invalid:
+            raise web.HTTPTooManyRequests()
+        current = await service.sessions.create()
+    return session_response(service, current)
+
+
+def session_response(service, current):
+    response = web.json_response({"csrf": current.csrf, "expiresAt": current.expires,
+                                  "email": service.settings.email_enabled})
+    for name, value in (("sid", current.secret), ("csrf", current.csrf)):
+        response.set_cookie(name, value, httponly=name == "sid", secure=service.settings.production,
+                            samesite="Lax", path="/", max_age=max(1, (current.expires-now())//1000))
+    return response
+
+
+@routes.delete("/api/v1/session")
+async def logout(request):
+    service = request.app[SERVICES]
+    current = await service.sessions.lookup(request.cookies.get("sid"), request.headers.get("X-CSRF", ""))
+    if not current:
+        raise web.HTTPForbidden()
+    await service.sessions.revoke(current)
+    await service.disconnect(current.id)
+    response = web.Response(status=204)
+    for name in ("sid", "csrf"):
+        response.del_cookie(name, path="/")
+    return response

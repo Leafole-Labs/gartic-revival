@@ -1,0 +1,26 @@
+Adjetivos|alto baixo alegre triste bravo cansado rápido lento gordo magro
+Alimentos|arroz feijão banana pizza maçã queijo bolo pão ovo cenoura
+Animais|gato cachorro cavalo pato baleia macaco cobra girafa porco zebra
+Avançado|bússola ampulheta eclipse microscópio engrenagem labirinto tornado iceberg moinho aurora
+Bandeiras|Brasil Japão França Itália Canadá Argentina Alemanha Portugal México Espanha
+Caricaturas|pirata astronauta mágico palhaço bailarina cozinheiro rei cantor jogador detetive
+Desenho Animado|animação traço balão aventura herói vilão robô fada monstro dragão
+Espanhol|perro gato casa árbol luna mesa silla caballo sol zapato
+Filmes|cinema pipoca câmera diretor roteiro ator ingresso tela projetor claquete
+Game of Thrones|trono coroa espada muralha castelo neve dragão inverno lobo cavaleiro
+Games|controle console teclado joystick tabuleiro dado botão tela fliperama troféu
+Geral|sol lua carro mesa casa árvore lápis flor estrela chuva
+Harry Potter|varinha magia livro coruja vassoura poção castelo caldeirão capa trem
+Inglês|cat dog tree sun moon car house bird fish apple
+Italiano|gatto cane mela sole luna albero libro fiore pesce cavallo
+LoL|torre selva rio escudo espada arqueiro campeão base equipe arena
+Marvel e DC|herói capa máscara escudo poder vilão martelo armadura raio teia
+Minecraft|bloco picareta minério caverna madeira diamante lava floresta pedra forno
+Músicas|violão piano bateria nota guitarra microfone flauta cantor trompete harpa
+Naruto|ninja aldeia raposa faixa pergaminho sombra sapo leque máscara treinamento
+Novelas|drama romance beijo casamento segredo família choro mansão hospital palco
+Objetos|garfo copo cadeira chave janela mochila faca relógio prato telefone
+Pokémons|treinador bola batalha evolução criatura captura ginásio medalha aventura equipe
+Profissões|médico bombeiro policial professor artista dentista padeiro piloto carteiro fotógrafo
+Times de Futebol|Flamengo Corinthians Palmeiras Santos Grêmio Cruzeiro Internacional Botafogo Fluminense Vasco
+Verbos|correr andar nadar pular dormir cantar dançar comer beber pintar

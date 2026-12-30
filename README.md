@@ -1,0 +1,114 @@
+# Gartic Revival • portal local 0.6.0
+
+Etapas 6, 7 e 8 concluídas. Contas, salas, partidas, perfis, desenhos, ranking, murais, denúncias, moderação e contato integrados em um único monólito local com SQLite. Consulte o [estado final](STATUS_FINAL.md), o [contrato funcional](FUNCIONALIDADES.md), o [relatório de integração](INTEGRACAO.md), o [relatório de testes completos](validacao/TESTES_COMPLETOS.md), a [validação visual histórica](validacao/INTERFACE.md) e o [plano](ROADMAP.md).
+
+Para jogar agora, escolha a mesma sala em uma janela normal e outra anônima, use dois nicks diferentes, clique em Jogar e marque Pronto nas duas. O cadastro fica ativo imediatamente, sem confirmação por e-mail. Por padrão, o link para redefinir senha é gerado na caixa local do operador em `data/mailbox`; com `GARTIC_EMAIL=YES` no `.env`, o link é enviado por SMTP para o e-mail cadastrado na conta. Se estiver vindo de uma instalação anterior, atualize as dependências. O portal é um projeto independente e não tem ligação com o Gartic da onrizon; propagandas externas foram removidas da interface e o cabeçalho aponta para o GitHub do Projeto em `https://github.com/Leafole-Labs/gartic-revival`.
+
+## Instalar e iniciar no Windows (PowerShell)
+
+Usar Python 3.12+ com SQLite 3.37+ e funções JSON disponíveis. Na raiz do projeto, em instalação nova:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.txt
+.\.venv\Scripts\python -m pip check
+.\.venv\Scripts\python -m revival
+```
+
+Em atualização, repetir apenas a instalação de `requirements.txt` e iniciar. Abrir o [portal](http://127.0.0.1:8080/) ou o [diagnóstico](http://127.0.0.1:8080/diagnostico/) usando o mesmo host da origem configurada. O diagnóstico mostra versão, HTTP, WAL, schema 2 e WebSocket conectado após ping e pong. Ctrl+C encerra conexões e o banco.
+
+[.env.example](.env.example) lista as variáveis de ambiente. O aplicativo lê automaticamente um arquivo `.env` na raiz do projeto, se existir; variáveis já definidas no ambiente do processo têm prioridade sobre o arquivo. Use `.env.example` como modelo e não versione o `.env` (ele está no `.gitignore`). A origem padrão acompanha host e porta quando `REVIVAL_ORIGIN` não está definida. Exemplo em outra porta e banco temporário:
+
+```powershell
+$env:REVIVAL_PORT = '8090'
+$env:REVIVAL_DB = 'data/teste.sqlite3'
+.\.venv\Scripts\python -m revival
+```
+
+Caminhos relativos do banco partem da raiz do projeto. Padrão `data/revival.sqlite3`. A caixa de links fica ao lado do banco em `mailbox/` ou em `REVIVAL_MAILBOX`; os backups ficam em `backups/` ao lado do banco. Manter banco, caixa e backups em pasta privada do operador. No modo padrão (`GARTIC_EMAIL=NO`), a recuperação de senha gera arquivos locais nessa caixa e o operador deve entregar o link somente ao titular. Com `GARTIC_EMAIL=YES`, ler as variáveis `GARTIC_EMAIL_SMTP_SERVER`, `GARTIC_EMAIL_SMTP_PORT`, `GARTIC_EMAIL_SMTP_LOGIN` e `GARTIC_EMAIL_SMTP_PASSWORD` (obrigatórias): o link é enviado por SMTP ao e-mail cadastrado e o texto de Privacidade informa que ele chega à caixa de entrada ou spam. O modo de e-mail não é obrigatório; o padrão continua local.
+
+## Linux e produção
+
+O código é o mesmo no Linux e no Windows. Em POSIX, o processo aplica `umask 077` e cria banco, caixa, backups e arquivos com permissões restritas. Não há dependência obrigatória de serviço externo, CDN ou banco remoto; SMTP é opcional (`GARTIC_EMAIL=YES`) e, sem ele, a recuperação de senha continua pela caixa local.
+
+```bash
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip check
+```
+
+Desenvolvimento aceita somente loopback (`127.0.0.1` ou `localhost`). Produção exige `REVIVAL_ENV=production` e `REVIVAL_ORIGIN` com `https`, nome de host ou IPv4, sem barra final. O servidor fala HTTP localmente e deve ficar atrás de proxy reverso confiável com TLS, preservando `Host` e `Origin` e encaminhando WebSocket. Não expor a porta do aplicativo diretamente à internet. Exemplo de ambiente em `/etc/revival.env`:
+
+```ini
+REVIVAL_ENV=production
+REVIVAL_HOST=127.0.0.1
+REVIVAL_PORT=8080
+REVIVAL_ORIGIN=https://jogo.example.org
+REVIVAL_DB=/var/lib/revival/portal.sqlite3
+REVIVAL_MAILBOX=/var/lib/revival/mailbox
+```
+
+Executar com usuário dedicado, por exemplo `revival`, tendo `/var/lib/revival` como diretório privado. Unidade systemd mínima:
+
+```ini
+[Service]
+User=revival
+WorkingDirectory=/opt/gartic-revival
+EnvironmentFile=/etc/revival.env
+ExecStart=/opt/gartic-revival/.venv/bin/python -m revival
+Restart=on-failure
+```
+
+Logs são linhas JSON em `stderr` (coletadas pelo journald); não incluem senhas, tokens, palavras secretas nem texto de conversa. Cookies `Secure` são emitidos em produção.
+
+**Proxy reverso e limites por IP.** Por padrão o limite por IP usa o endereço TCP da conexão; cabeçalhos `X-Forwarded-For` e `Forwarded` são ignorados. Atrás de proxy reverso local sem configuração adicional, todos os clientes compartilham o IP do proxy e, portanto, os limites agregados (por exemplo: 600 requisições/min, 60 novas sessões/min e 30 entradas em sala/min). Se o proxy estiver em um IP conhecido e sob seu controle, definir `REVIVAL_TRUSTED_PROXY=<ip>` (por exemplo `127.0.0.1`). Somente quando a conexão TCP vier exatamente desse IP o **último** valor de `X-Forwarded-For` será validado como IP e usado nos limites; entradas anteriores, inválidas ou de conexões diretas são ignoradas. O cabeçalho padronizado `Forwarded` não é lido. Configure o proxy para sobrescrever ou acrescentar o IP do cliente ao `X-Forwarded-For` e nunca exponha a porta do aplicativo diretamente à internet. O `.env.example` traz um modelo comentado.
+
+**Bloqueio de convidados.** A expulsão de uma sala grava bloqueio de 10 minutos para o principal/sessão daquele navegador. Para contas confirmadas o bloqueio é efetivo mesmo em novo login, pois o principal é a conta. Para convidados, descartar o cookie e criar nova sessão anônima gera outro principal e contorna o bloqueio; isso é uma limitação conhecida do modelo anônimo atual. Não há bloqueio por IP de convidados.
+
+## Verificar, salvar e recuperar
+
+```powershell
+.\.venv\Scripts\python -W error -m unittest discover -s tests -v
+$backup = .\.venv\Scripts\python -m revival backup
+.\.venv\Scripts\python -m revival restore $backup data/recuperado.sqlite3
+```
+
+No Linux, usar `.venv/bin/python`. A suíte tem 67 testes e usa somente bancos, caixas e portas temporárias. Ela inclui os cenários de integração A–E, o reinício com queda abrupta do processo, os testes da Etapa 7, `REVIVAL_TRUSTED_PROXY`, ativação imediata do cadastro sem confirmação de e-mail, aviso legal/ausência de copyright e propagandas externas, carregamento de `.env` e envio/validação de recuperação por SMTP.
+
+Verificação em navegador real (requer Google Chrome ou Microsoft Edge e Playwright no Python que executa o script; são ferramentas opcionais de validação, não dependências do portal):
+
+```powershell
+python validacao/funcional.py
+python validacao/navegador.py
+python validacao/compatibilidade.py
+.\.venv\Scripts\python validacao\carga.py
+.\.venv\Scripts\python validacao\p14.py
+```
+
+Os dois primeiros aceitam `REVIVAL_BROWSER` (`chrome` por padrão ou `msedge`). `funcional.py` abre um servidor temporário e percorre cadastro com ativação imediata, login, prática (exportação PNG e reabertura de cópia), publicação, dois jogadores, Canvas, reconexão, chat, pontos, perfil, avatar, salas, filtros, denúncia, moderação, recuperação de senha e logout. `navegador.py` usa um servidor já em execução em `REVIVAL_ORIGIN` (padrão `http://127.0.0.1:8080`) e confere 30 combinações de rota e largura. `compatibilidade.py` verifica teclado, modais, validação, XSS, falha do ranking, ausência de propagandas/links externos, aviso legal e o texto de Privacidade/recuperação no modo `GARTIC_EMAIL=YES` em Chrome/Edge. `carga.py` executa o ensaio progressivo (até 80 WebSockets) e grava `validacao/resultados_carga.json`. `p14.py` executa o ensaio contínuo P14 (15 min, 10 salas × 8 participantes) e grava `validacao/resultados_p14.json`. Resultados: [TESTES_COMPLETOS.md](validacao/TESTES_COMPLETOS.md), [resultados_p14.json](validacao/resultados_p14.json) e [STATUS_FINAL.md](STATUS_FINAL.md).
+
+Backup lê um banco existente, inclusive com servidor ligado, usando a API SQLite. O caminho impresso fica em `backups/` ao lado do banco. Restauração exige destino novo, verifica integridade física e referências e não sobrescreve o arquivo atual. Falhas removem o destino parcial. Parar a instância anterior, definir `REVIVAL_DB` para o novo arquivo e reiniciar para validar o histórico de migrações. Não copiar manualmente um banco com WAL ativo. Cópias podem conter sessões e informações privadas; restaurar um estado anterior pode recuperar sessões então válidas.
+
+## Arquivos
+
+|Caminho|Responsabilidade|
+|---|---|
+|`revival/__init__.py`, `__main__.py`|Versão, execução, backup, restauração e promoção local de moderador|
+|`revival/config.py`, `util.py`|Configuração, relógio, limites e eventos JSON sem segredos|
+|`revival/app.py`, `services.py`, `routes.py`, `api.py`|Ciclo de vida, cabeçalhos, erros, sessões, páginas, validação HTTP e limites|
+|`revival/database.py`, `migrate.py`, `migrations/`|WAL, escritor único, leituras, migração, recuperação, backup e catálogo|
+|`revival/auth.py`, `accounts.py`, `mailer.py`|Argon2id, tokens, caixa local, envio SMTP opcional, sessões, perfil e avatar|
+|`revival/rooms.py`, `engine.py`, `websocket.py`, `drawing.py`|Salas, admissão, motor de partidas, WebSocket e desenho|
+|`revival/community.py`|Ranking, perfis, murais, busca, denúncias, contato e moderação|
+|`revival/static/`|Portal em `index.html` com `css/`, `js/` e `img/`; diagnóstico em `diagnostic.html`, `status.css` e `status.js`|
+|`tests/`|Banco, servidor, funcionalidades, integração, recuperação após queda e e-mail/`.env`|
+|`STATUS_FINAL.md`, `README.md`, `ROADMAP.md`|Estado consolidado, operação, decisões e plano das etapas|
+|`validacao/`|Scripts Playwright, carga, P14, compatibilidade, capturas e relatórios (`INTERFACE.md`, `TESTES_COMPLETOS.md`, `resultados_carga.json`, `resultados_p14.json`)|
+
+## Contratos preservados
+
+- `GET /health` verifica a tabela de migrações. `GET /api/v1/diagnostics` retorna schema, journal e foreignKeys. Logs HTTP incluem identificador de requisição, método e status.
+- `GET /api/v1/session` gera ou reutiliza sessão anônima. `sid` é HttpOnly, `csrf` é legível pelo cliente. Ambos usam SameSite=Lax e Secure em produção. O banco guarda somente digests SHA-256. `DELETE /api/v1/session` exige Origin e `X-CSRF`, revoga a sessão e fecha seus sockets. Expiração absoluta de sete dias e por inatividade de duas horas para anônimos e convidados, 24 h para contas. Manutenção na inicialização e diária.
+- `/ws/v1` requer Origin e cookie. Em até 5 s enviar `{"v":1,"type":"sync","csrf":"valor recebido"}`. Sem `room`, o modo diagnóstico oferece ping/pong. Para a partida, incluir `room` na sincronização e seguir o [contrato de jogo](FUNCIONALIDADES.md). Limite de 8192 bytes, até dez mensagens por segundo no diagnóstico e 55 no jogo, encerramento após três erros de formato. Ping de transporte após 10 s, espera de até 20 s pelo pong. Heartbeat não renova a sessão.
+- Banco com WAL, `synchronous FULL`, `foreign_keys` e timeout de 3000 ms. Um escritor serial e até duas leituras paralelas. Trava local liberada ao fechar o processo; `.lock` pode permanecer vazio. Cada migração SQL é confiável, sequencial, sem controle de transação dentro do arquivo. O schema atual é 2 (26 tabelas, 780 termos). Não alterar versões já aplicadas. A próxima migração, se necessária, será `003.sql`. Antes de atualizar versão existente, criar backup. Falha reverte a versão em curso e impede inicialização.
+- Reinício após queda ou parada: partidas abertas são marcadas como interrompidas, rodadas abertas canceladas, assentos liberados e convidados anonimizados; resultados confirmados, créditos, histórico, murais e casos permanecem. Não há retomada de turno após queda completa do processo. As Etapas 7 e 8 foram concluídas; estado consolidado, limitações e decisões operacionais estão em [STATUS_FINAL.md](STATUS_FINAL.md).
