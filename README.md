@@ -4,6 +4,14 @@ Etapas 6, 7 e 8 concluídas. Contas, salas, partidas, perfis, desenhos, ranking,
 
 Para jogar agora, escolha a mesma sala em uma janela normal e outra anônima, use dois nicks diferentes, clique em Jogar e marque Pronto nas duas. O cadastro fica ativo imediatamente, sem confirmação por e-mail. Por padrão, o link para redefinir senha é gerado na caixa local do operador em `data/mailbox`; com `GARTIC_EMAIL=YES` no `.env`, o link é enviado por SMTP para o e-mail cadastrado na conta. Se estiver vindo de uma instalação anterior, atualize as dependências. O portal é um projeto independente e não tem ligação com o Gartic da onrizon; propagandas externas foram removidas da interface e o cabeçalho aponta para o GitHub do Projeto em `https://github.com/Leafole-Labs/gartic-revival`.
 
+## Atalhos de execução
+
+- **Windows:** dê duplo clique ou execute `run.bat`.
+- **Linux/macOS:** execute `./run.sh` (ou `sh run.sh`).
+- **macOS:** dê duplo clique em `run.command` (se necessário, `chmod +x run.command run.sh`).
+
+Os três atalhos entram na pasta do projeto, criam `.venv` se ainda não existir, instalam `requirements.txt` somente quando as dependências não estiverem presentes e iniciam o servidor com `python -m revival`, repassando argumentos extras.
+
 ## Instalar e iniciar no Windows (PowerShell)
 
 Usar Python 3.12+ com SQLite 3.37+ e funções JSON disponíveis. Na raiz do projeto, em instalação nova:

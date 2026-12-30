@@ -31,6 +31,9 @@
 ├── requirements.txt              # aiohttp, argon2-cffi, Pillow
 ├── .env.example                  # modelo de configuração (inclui SMTP opcional)
 ├── .gitignore
+├── run.bat                       # atalho Windows: cria .venv/instala deps/inicia servidor
+├── run.sh                        # atalho Linux/macOS equivalente (exec)
+├── run.command                   # atalho macOS para duplo clique (chama run.sh)
 ├── revival/                      # aplicação
 │   ├── __init__.py               # VERSION = "0.6.0"
 │   ├── __main__.py               # CLI: servidor, backup, restore, moderator
@@ -109,7 +112,12 @@ Diretórios locais não versionados: `.venv/` (ambiente Python), `data/` (banco,
 
 ## Executar localmente
 
-Windows (PowerShell):
+Atalhos prontos (criam `.venv` e instalam `requirements.txt` se necessário):
+- Windows: `run.bat` (duplo clique ou no terminal).
+- Linux: `./run.sh`.
+- macOS: `./run.sh` ou duplo clique em `run.command` (`chmod +x run.sh run.command` se preciso).
+
+Manual no Windows (PowerShell):
 
 ```powershell
 py -3.12 -m venv .venv
@@ -118,7 +126,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m revival
 ```
 
-Linux:
+Manual no Linux/macOS:
 
 ```bash
 python3.12 -m venv .venv
