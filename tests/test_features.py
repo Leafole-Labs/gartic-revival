@@ -339,6 +339,13 @@ class Features(unittest.IsolatedAsyncioTestCase):
         await x.send_json(dict(type='fill',round=rid,seq=3,v=1,points=[[60,70]],color=4))
         self.assertEqual(await self.receive(y,'fill'), dict(type='fill',points=[[60,70]],color=4,version=m.version))
         self.assertEqual(m.board[-1],[4,0,[[60,70]]])
+        await x.send_json(dict(type='undo',round=rid,seq=4,v=1))
+        self.assertEqual((await self.receive(y,'undo'))['type'], 'undo')
+        self.assertEqual(m.board[-1],[2,4,[[11,12]]])
+        await x.send_json(dict(type='redo',round=rid,seq=5,v=1))
+        redone = await self.receive(y,'redo')
+        self.assertEqual(redone['stroke'],[4,0,[[60,70]]])
+        self.assertEqual(m.board[-1],[4,0,[[60,70]]])
         await y.send_json(dict(type='chat',seq=3,v=1,text="boa sorte"))
         message = await self.receive(x,'chat')
         self.assertEqual(message['text'],'boa sorte')
@@ -384,6 +391,18 @@ class Features(unittest.IsolatedAsyncioTestCase):
         art = (await self.api(a,'drawings'))['rows'][0]
         await self.api(a,'posts',dict(drawing=art['id']))
         self.assertEqual(len((await self.api(b,'posts?kind=game'))['rows']),1)
+        game_id = (await self.service.db.query("SELECT id FROM games"))[0][0]
+        review_a = await self.api(a, f"games/{game_id}/drawings")
+        self.assertEqual(review_a["game"], game_id)
+        self.assertEqual([item["ordinal"] for item in review_a["drawings"]], [1])
+        self.assertTrue(all(item["word"] and item["operations"] for item in review_a["drawings"]))
+        review_b = await self.api(b, f"games/{game_id}/drawings")
+        self.assertEqual(review_b["drawings"], [])
+        outsider = await self.client()
+        self.assertEqual((await self.api(outsider, f"games/{game_id}/drawings"))["drawings"], [])
+        copied = await self.api(a, "drawings", dict(operations=review_a["drawings"][0]["operations"]))
+        self.assertGreater(copied["id"], art["id"])
+        await self.api(a, "games/999999/drawings", status=404)
         stamp[0]+=11
         await phase(x,'result')
         stamp[0]+=11

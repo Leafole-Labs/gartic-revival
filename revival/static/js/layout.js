@@ -20,7 +20,7 @@ export const login = `
 
 export const search = (art = false) => `
   <form class="search">
-    <input type="search" placeholder="Buscar${art ? ' no Gartic' : ''}..." aria-label="Buscar no portal" maxlength="60" required>
+    <input type="search" placeholder="Buscar${art ? ' no Re:Art' : ''}..." aria-label="Buscar no portal" maxlength="60" required>
     <button>OK</button>
     <label><input type="radio" name="type" value="nick" ${art ? '' : 'checked'}> Nick</label>
     <label><input type="radio" name="type" value="art" ${art ? 'checked' : ''}> Desenho</label>
@@ -28,7 +28,7 @@ export const search = (art = false) => `
 
 export function shell() {
   document.body.className = home ? 'home' : 'internal'
-  const logo = `<a class="logo" href="/"><img src="/static/img/${home ? 'logoHome2x' : 'logoGtc10'}.png" width="${home ? 228 : 151}" height="${home ? 82 : 58}" alt="Gartic"></a>`
+  const logo = `<a class="logo" href="/"><img src="/static/img/${home ? 'logoHome2x' : 'logoGtc10'}.png" width="${home ? 228 : 151}" height="${home ? 82 : 58}" alt="Re:Art"></a>`
   $('header').innerHTML = `
     ${home ? `<div class="mast"><div class="wrap">${logo}</div></div>` : ''}
     <div class="blue"><div class="wrap">

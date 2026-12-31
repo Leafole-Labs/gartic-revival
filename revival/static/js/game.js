@@ -1,15 +1,17 @@
 import {$,block} from './layout.js'
-import {api,act,esc,sync,me,checkSession} from './client.js'
-import {editor} from './paint.js'
+import {api,act,esc,sync,me,checkSession,modal,message} from './client.js'
+import {editor,render} from './paint.js'
 
 export async function game(room) {
   $('article').innerHTML=block(esc(room.name),`<p id="phase">Conectando…</p><div id="studio"></div>
     <form id="guess"><input required maxlength="60" placeholder="Resposta"><button class="gray">Responder</button></form>
-    <p id="notice" role="status"></p><button id="ready" class="orange">Pronto</button>
+    <p id="notice" role="status"></p><button id="review" class="gray" hidden>Revisar Desenhos</button>
+    <button id="ready" class="orange">Pronto</button>
     <button id="leave" class="gray">Sair</button> <a href="/meus-desenhos/">Meus desenhos</a>`)
   $('aside').innerHTML=block('Jogadores','<div id="players"></div>')+
     block('Conversa','<div id="log"></div><form id="say"><input required maxlength="240" placeholder="Mensagem"><button class="gray">Enviar</button></form>')
-  let ws, state, seq, deadline, parts, version, closed=false, retry=500
+  let ws, state, seq, deadline, parts, version, closed=false, retry=500, reviewGame=null
+  const savedReview = new Set()
   const send = event => {
     if (ws.readyState===1 && state) ws.send(JSON.stringify({...event,v:1,seq:++seq,round:state.round}))
   }
@@ -17,7 +19,7 @@ export async function game(room) {
   function idle(){
     state=null
     board.enable(false)
-    for(const id of ['#guess','#ready','#say'])$(id).hidden=true
+    for(const id of ['#guess','#ready','#say','#review'])$(id).hidden=true
     $('#players').textContent='Aguardando conexão…'
   }
   idle()
@@ -38,6 +40,9 @@ export async function game(room) {
       $('#notice').textContent=''
       $('#guess input').value=''
     }
+    if(event.phase==='countdown' && event.game!==reviewGame) reviewGame=null
+    if(event.phase==='result') reviewGame=event.game
+    $('#review').hidden=!(reviewGame && ['result','waiting'].includes(event.phase))
     state=event
     deadline=performance.now()+event.remaining*1000
     const self=event.players.find(p=>p.id===event.you)
@@ -124,6 +129,34 @@ export async function game(room) {
     if(!e.target.dataset.kick)return
     const reason=prompt('Motivo da remoção')
     if(reason)await api('rooms/'+room.publicKey+'/kick',{id:e.target.dataset.kick,reason})
+  })
+  $('#review').onclick=act(async()=>{
+    if(!reviewGame)return
+    const {drawings}=await api('games/'+reviewGame+'/drawings')
+    if(!drawings.length)return message('Revisar Desenhos','Você não fez desenhos nesta partida.')
+    modal('Revisar Desenhos','<div id="reviewList" class="gallery"></div>')
+    const list=$('#reviewList')
+    for(const item of drawings){
+      const box=document.createElement('div')
+      box.innerHTML=`<p>Rodada ${item.ordinal}${item.word?' · '+esc(item.word):''}</p>
+        <canvas width="300" height="225"></canvas>${me.role?'<button type="button" class="gray">Salvar em Meus Desenhos</button>':''}`
+      list.append(box)
+      render(box.querySelector('canvas'),item.operations)
+      const button=box.querySelector('button')
+      const key=reviewGame+':'+item.round
+      if(button){
+        if(savedReview.has(key)){
+          button.textContent='Salvo em Meus Desenhos'
+          button.disabled=true
+        }
+        button.onclick=act(async()=>{
+          await api('drawings',{operations:item.operations})
+          savedReview.add(key)
+          button.textContent='Salvo em Meus Desenhos'
+          button.disabled=true
+        })
+      }
+    }
   })
   $('#ready').onclick=()=>send({type:'ready'})
   $('#leave').onclick=act(async()=>{

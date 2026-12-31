@@ -1,4 +1,4 @@
-# Gartic Revival 0.6.0
+# Re:Art 0.6.0
 
 > Portal local de desenho e adivinhação inspirado no Gartic, implementado como monólito Python/SQLite com frontend HTML/CSS/JavaScript sem build. É um projeto independente e não tem ligação com o Gartic da onrizon. Repositório: https://github.com/Leafole-Labs/gartic-revival
 
@@ -6,7 +6,7 @@
 
 - Linguagem/backend: Python 3.12+, aiohttp 3.14.5, SQLite (WAL, chaves estrangeiras, escritor serial), argon2-cffi 25.1.0, Pillow 13.0.0.
 - Frontend: HTML, CSS e módulos JavaScript nativos (`revival/static/`), Canvas 2D, Pointer Events, Fetch e WebSocket. Sem framework, CDN ou build.
-- Banco: SQLite obrigatório em `data/revival.sqlite3` por padrão; schema atual 2, 26 tabelas, 780 termos em 26 temas. Migrações em `revival/migrations/001.sql`, `001.txt` e `002.sql`.
+- Banco: SQLite obrigatório em `data/revival.sqlite3` por padrão; schema atual 3, 26 tabelas, 809 termos (808 ativos) em 26 temas. Migrações em `revival/migrations/001.sql`, `001.txt`, `002.sql` e `003.sql` (003 ajusta o tema Minecraft: desativa só `mesa` e adiciona os termos pedidos ausentes).
 - Sem serviço externo obrigatório. SMTP é opcional para recuperação de senha; o padrão é caixa local de arquivos.
 - Dados locais/ignorados pelo Git: `.venv/`, `data/`, `Web archive/`, `.env`, `__pycache__/`, arquivos `.sqlite*`/`.db*`/`.lock`.
 
@@ -45,7 +45,8 @@
 │   ├── migrate.py                # migrações e seed do catálogo
 │   ├── migrations/
 │   │   ├── 001.sql, 001.txt      # schema base e catálogo nível 1
-│   │   └── 002.sql               # níveis 2/3, índices de participação
+│   │   ├── 002.sql               # níveis 2/3, índices de participação
+│   │   └── 003.sql               # ajuste do tema Minecraft (sem alterar outros temas)
 │   ├── auth.py                   # Argon2id, sessões, digests, revogação
 │   ├── accounts.py               # endpoints de conta, tokens, avatar, login
 │   ├── mailer.py                 # envio SMTP opcional de link de recuperação
@@ -107,7 +108,7 @@ Diretórios locais não versionados: `.venv/` (ambiente Python), `data/` (banco,
 - **Perfil/comunidade:** perfis públicos/privados, ranking por pontos/vitórias em UTC (dia/semana/mês/ano/geral), tema vs. agregado, murais Livre e do Jogo, publicação/retirada/republicação, busca de nicks/desenhos, denúncias de usuário/mensagem/post/sala, sugestão/disputa de palavras, contato e moderação (`hide`, `disable`, `addWord`, `disableWord`, `reject`, `resolve`).
 - **Salas:** 26 salas padrão seedadas e salas criadas; públicas/privadas com senha Argon2id; 2–12 vagas; temas/dificuldade/tempos/meta/ferramentas; edição apenas vazia; link `/sala/{code}`; arquivamento; kick com bloqueio de 10 min por principal; reserva de 10 s e tolerância de queda de 30 s.
 - **Partida:** WebSocket `/ws/v1`, estados `waiting → countdown → drawing → interval → result/waiting` e pausa `saving`; 8 jogadores comuns, até 12; 5 ciclos ou meta; pontuação `10 + floor(10 × restante/duração)` (10–20) ao adivinhador e 5 ao artista por acerto; palavra só ao desenhista e revelada em intervalo/resultado; chat e palpites normalizados; ferramentas básicas/completas; snapshot completo em reconexão; até 500 traços/20.000 pontos/512 KiB por rodada.
-- **Desenho:** Canvas 640×480, 20 cores, espessuras 2/4/8/16/32, lápis, borracha branca, **balde de tinta (`fill`, flood fill)**, desfazer/limpar no modo completo; prática livre salva em conta, exportação PNG, reabertura de cópia e publicação. O balde também funciona em partidas (operação `fill`, registrada como `[color,0,[[x,y]]]`).
+- **Desenho:** Canvas 640×480, 20 cores, espessuras 2/4/8/16/32, lápis, borracha branca, **balde de tinta (`fill`, flood fill)**, desfazer/refazer/limpar no modo completo; prática livre salva em conta, exportação PNG na prática, exportação PNG/JPEG (640×480) em Meus Desenhos, reabertura de cópia e publicação. O balde também funciona em partidas (operação `fill`, registrada como `[color,0,[[x,y]]]`). Ao final da partida (fase `result`/espera seguinte), o botão **Revisar Desenhos** mostra somente os desenhos do próprio jogador naquela partida via `GET /api/v1/games/{id}/drawings`, cada um com botão **Salvar em Meus Desenhos** apenas para conta autenticada (cópia via `POST /api/v1/drawings`); convidado só revisa.
 - **Interface:** identidade histórica reconstruída, responsiva de 360 a 1366 px; sem propagandas externas, sem popup para `gartic.io`, sem menu “Nossos Apps”/“Nosso Canal”; cabeçalho com “GitHub do Projeto” para o repositório; rodapé com aviso legal “Esse é um projeto independente e não tem ligação com o Gartic da onrizon.”; sem copyright `Gartic.com.br`.
 
 ## Executar localmente
@@ -148,9 +149,9 @@ Portal: `http://127.0.0.1:8080/`; diagnóstico: `http://127.0.0.1:8080/diagnosti
 
 ## API e WebSocket (resumo)
 
-- HTTP `/api/v1`: `GET session`, `DELETE session`, `GET me`, `GET availability?nick=`, `POST users`, `POST sessions`, `POST resets`, `POST resets/confirm`, `PATCH me`, `POST me/avatar`; `GET categories`, `GET rooms`, `POST rooms`, `GET/PATCH/DELETE rooms/{code}`, `POST rooms/{code}/join|leave|kick`; `GET/POST drawings`, `GET drawings/{id}`; `GET/POST posts`, `DELETE posts/{id}`; `GET users/{nick}`, `GET users/{nick}/avatar`, `GET search?q=`, `GET ranking`; `POST cases`, `GET cases`, `POST cases/{id}/resolve`; `GET /health`, `GET /api/v1/diagnostics`.
+- HTTP `/api/v1`: `GET session`, `DELETE session`, `GET me`, `GET availability?nick=`, `POST users`, `POST sessions`, `POST resets`, `POST resets/confirm`, `PATCH me`, `POST me/avatar`; `GET categories`, `GET rooms`, `POST rooms`, `GET/PATCH/DELETE rooms/{code}`, `POST rooms/{code}/join|leave|kick`; `GET/POST drawings`, `GET drawings/{id}`, `GET games/{id}/drawings` (próprios desenhos em partida encerrada); `GET/POST posts`, `DELETE posts/{id}`; `GET users/{nick}`, `GET users/{nick}/avatar`, `GET search?q=`, `GET ranking`; `POST cases`, `GET cases`, `POST cases/{id}/resolve`; `GET /health`, `GET /api/v1/diagnostics`.
 - Escritas exigem sessão, `Origin` igual à origem configurada e `X-CSRF`. Respostas de erro são JSON `{error}`; paginação por `page` (até 20 linhas).
-- WebSocket `/ws/v1`: requer Origin, cookie de sessão e primeira mensagem em até 5 s `{"v":1,"type":"sync","csrf":"...","room":"<publicKey>"}`; sem `room`, modo diagnóstico com ping/pong. Comandos do jogo: `ready`, `chat`, `guess`, `begin`, `points`, `fill`, `end`, `undo`, `clear` com `v`, `seq` crescente e `round`; eventos `state`, `snapshot`, `board`, `begin/points/fill/...`, `chat`, `answer`, `ack`, `error`, `hide`. O servidor é autoritativo; seq repetida idêntica devolve o mesmo ack.
+- WebSocket `/ws/v1`: requer Origin, cookie de sessão e primeira mensagem em até 5 s `{"v":1,"type":"sync","csrf":"...","room":"<publicKey>"}`; sem `room`, modo diagnóstico com ping/pong. Comandos do jogo: `ready`, `chat`, `guess`, `begin`, `points`, `fill`, `end`, `undo`, `redo`, `clear` com `v`, `seq` crescente e `round`; eventos `state`, `snapshot`, `board`, `begin/points/fill/undo/redo/...`, `chat`, `answer`, `ack`, `error`, `hide`. O servidor é autoritativo; seq repetida idêntica devolve o mesmo ack.
 
 ## Testes e validação
 

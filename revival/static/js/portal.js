@@ -25,7 +25,7 @@ if((path==='/moderacao/'&&me.role!=='moderator') || (path==='/meus-desenhos/'&&!
 if(path.startsWith('/perfil/'))pages[path]=block('Perfil','Carregando perfil…')
 $('article').innerHTML=home?front:(pages[path]||block('Jogar','<a href="/">Lista de salas</a>'))
 $('aside').innerHTML=home?sidebar:play
-document.title=home?'Gartic Revival • O portal de desenhos online':$('h1').textContent+' - Gartic Revival'
+document.title=home?'Re:Art • O portal de desenhos online':$('h1').textContent+' - Re:Art'
 const dialog = $('dialog')
 $('#close').onclick = () => dialog.close()
 dialog.onclick = event => {

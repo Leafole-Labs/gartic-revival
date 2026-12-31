@@ -21,5 +21,5 @@ if ! "$PY" -c "import aiohttp, argon2, PIL" >/dev/null 2>&1; then
   "$PY" -m pip check
 fi
 
-echo "Iniciando Gartic Revival... (Ctrl+C para parar)"
+echo "Iniciando Re:Art... (Ctrl+C para parar)"
 exec "$PY" -m revival "$@"

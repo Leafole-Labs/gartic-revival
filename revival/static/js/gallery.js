@@ -46,10 +46,26 @@ export async function mine(page=1) {
     div.innerHTML=`<p>${date(item.createdAt)} · ${esc(item.title||'Desenho livre')}</p>
       <canvas width="240" height="180"></canvas>
       ${!item.round?`<a href="/praticar/?id=${item.id}">Abrir cópia</a>`:''}
-      ${item.post?'Publicado':'<button class="gray">Publicar</button>'}`
+      ${item.post?'Publicado':'<button type="button" class="gray" data-publish>Publicar</button>'}
+      <p><button type="button" class="gray" data-export="png">Exportar PNG</button>
+      <button type="button" class="gray" data-export="jpeg">Exportar JPEG</button></p>`
     root.append(div)
-    render(div.querySelector('canvas'),(await api('drawings/'+item.id)).operations)
-    if(!item.post)div.querySelector('button').onclick=act(async()=>{
+    const operations=(await api('drawings/'+item.id)).operations
+    render(div.querySelector('canvas'),operations)
+    for(const button of div.querySelectorAll('[data-export]')){
+      button.onclick=()=>{
+        const jpeg=button.dataset.export==='jpeg'
+        const full=document.createElement('canvas')
+        full.width=640; full.height=480
+        render(full,operations)
+        const link=document.createElement('a')
+        link.href=full.toDataURL(jpeg?'image/jpeg':'image/png',jpeg?0.92:undefined)
+        link.download=`desenho-${item.id}.${jpeg?'jpeg':'png'}`
+        link.click()
+      }
+    }
+    const publish=div.querySelector('[data-publish]')
+    if(publish)publish.onclick=act(async()=>{
       const title=item.title||prompt('Título da obra')
       if(!title)return
       await api('posts',{drawing:item.id,title})

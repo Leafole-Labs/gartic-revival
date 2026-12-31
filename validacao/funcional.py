@@ -44,6 +44,10 @@ def verify(browser, origin, box):
     a.mouse.click(paper_box['x'] + paper_box['width'] * 0.8, paper_box['y'] + paper_box['height'] * 0.8)
     yellow = "(() => { const c=document.querySelector('#paper'), d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n=0; for(let i=0;i<d.length;i+=4) if(d[i]>220&&d[i+1]>180&&d[i+2]<80) n++; return n>1000 })()"
     a.wait_for_function(yellow)
+    a.click('#undo')
+    a.wait_for_function("(() => { const c=document.querySelector('#paper'), d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n=0; for(let i=0;i<d.length;i+=4) if(d[i]>220&&d[i+1]>180&&d[i+2]<80) n++; return n<100 })()")
+    a.click('#redo')
+    a.wait_for_function(yellow)
     a.click('#pencil')
     with a.expect_download(timeout=6000) as download:
         a.click('#export')
@@ -51,6 +55,12 @@ def verify(browser, origin, box):
     a.click('#save')
     a.click('dialog a')
     a.wait_for_selector('#mine canvas')
+    with a.expect_download(timeout=6000) as download:
+        a.click('#mine [data-export="png"]')
+    assert download.value.suggested_filename.endswith('.png')
+    with a.expect_download(timeout=6000) as download:
+        a.click('#mine [data-export="jpeg"]')
+    assert download.value.suggested_filename.endswith('.jpeg')
     a.click('#mine a:has-text("Abrir cópia")')
     a.wait_for_url('**/praticar/?id=*')
     a.wait_for_selector('#paper')
@@ -59,7 +69,7 @@ def verify(browser, origin, box):
     a.go_back()
     a.wait_for_selector('#mine canvas')
     a.once('dialog',lambda diag:diag.accept('Meu desenho'))
-    a.click('#mine button')
+    a.click('#mine [data-publish]')
     a.get_by_text('Publicado',exact=False).wait_for()
     b.goto(origin+'/destaques/')
     b.click('.gallery button')
@@ -87,6 +97,10 @@ def verify(browser, origin, box):
     paper_box = a.locator('#paper').bounding_box()
     a.mouse.click(paper_box['x'] + paper_box['width'] * 0.8, paper_box['y'] + paper_box['height'] * 0.8)
     green = "() => { const c=document.querySelector('#paper'), d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n=0; for(let i=0;i<d.length;i+=4) if(d[i]<100&&d[i+1]>100&&d[i+2]<80) n++; return n>1000 }"
+    b.wait_for_function(green, timeout=6000)
+    a.click('#undo')
+    b.wait_for_function("() => { const c=document.querySelector('#paper'), d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n=0; for(let i=0;i<d.length;i+=4) if(d[i]<100&&d[i+1]>100&&d[i+2]<80) n++; return n<100 }", timeout=6000)
+    a.click('#redo')
     b.wait_for_function(green, timeout=6000)
     a.click('#pencil')
     b.reload()
@@ -271,6 +285,14 @@ def check_match(a,b,url,origin):
     expect(a.locator('#phase')).to_contain_text('Vencedor:')
     assert a.inner_text('#phase').split('Vencedor: ')[1].split(' · ')[0] in ('Ana','Beto')
     a.screenshot(path=output/'resultado.png',full_page=True)
+    a.wait_for_selector('#review', state='visible')
+    a.click('#review')
+    a.wait_for_selector('#reviewList canvas')
+    expect(a.locator('#reviewList canvas')).to_have_count(3)
+    a.locator('#reviewList button').first.click()
+    a.wait_for_function("() => document.querySelector('#reviewList button').textContent === 'Salvo em Meus Desenhos'")
+    a.keyboard.press('Escape')
+    a.wait_for_function("!document.querySelector('dialog').open")
     for page in (a,b):
         page.click('#leave')
         page.wait_for_selector('#rooms')

@@ -33,7 +33,7 @@ if errorlevel 1 (
   "%PY%" -m pip check
 )
 
-echo Iniciando Gartic Revival... (Ctrl+C para parar)
+echo Iniciando Re:Art... (Ctrl+C para parar)
 "%PY%" -m revival %*
 set "CODE=%ERRORLEVEL%"
 if not "%CODE%"=="0" pause

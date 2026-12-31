@@ -81,10 +81,15 @@ export function editor(root, send, full=true) {
     <button type="button" class="gray" id="pencil" aria-pressed="true">Lápis</button>
     <button type="button" class="gray" id="fill" aria-pressed="false">Balde</button>
     <button type="button" class="gray" id="erase">Borracha</button>
-    ${full?'<button type="button" class="gray" id="undo">Desfazer</button><button type="button" class="gray" id="clear">Limpar</button>':''}
+    ${full?'<button type="button" class="gray" id="undo">Desfazer</button><button type="button" class="gray" id="redo" disabled>Refazer</button><button type="button" class="gray" id="clear">Limpar</button>':''}
     <div id="palette"></div></div><canvas width="640" height="480" id="paper"></canvas>`
   const paper = $('#paper')
-  let ops = [], color = 0, pointer = null, pending = [], timer, enabled = true, tool = 'pencil'
+  let ops = [], redoOps = [], color = 0, pointer = null, pending = [], timer, enabled = true, tool = 'pencil'
+  function updateButtons() {
+    const undo = $('#undo'), redo = $('#redo')
+    if (undo) undo.disabled = !ops.length
+    if (redo) redo.disabled = !redoOps.length
+  }
   function apply(e) {
     if (!send && (e.type === 'begin' || e.type === 'points')) {
       const count = ops.reduce((n, stroke) => n + stroke[2].length, 0)
@@ -93,12 +98,32 @@ export function editor(root, send, full=true) {
         return message('Limite do quadro', 'Limite de 500 traços ou 20 mil pontos. Exporte ou desfaça um traço.')
       }
     }
-    if (e.type === 'begin') ops.push([e.color, e.width, e.points])
+    if (e.type === 'begin') {
+      redoOps = []
+      ops.push([e.color, e.width, e.points])
+    }
     if (e.type === 'points' && ops.length) ops.at(-1)[2].push(...e.points)
-    if (e.type === 'fill') ops.push([e.color, 0, e.points])
-    if (e.type === 'undo') ops.pop()
-    if (e.type === 'clear') ops = []
+    if (e.type === 'fill') {
+      redoOps = []
+      ops.push([e.color, 0, e.points])
+    }
+    if (e.type === 'undo') {
+      if (ops.length) redoOps.push(ops.pop())
+    }
+    if (e.type === 'redo') {
+      if (e.stroke) {
+        if (redoOps.length) redoOps.pop()
+        ops.push(e.stroke)
+      } else if (redoOps.length) {
+        ops.push(redoOps.pop())
+      }
+    }
+    if (e.type === 'clear') {
+      ops = []
+      redoOps = []
+    }
     render(paper, ops)
+    updateButtons()
   }
   const emit = send || apply
   function pick(index) {
@@ -129,6 +154,7 @@ export function editor(root, send, full=true) {
   $('#erase').onclick = () => { setTool('pencil'); pick(3) }
   if (full) {
     $('#undo').onclick = () => emit({type: 'undo'})
+    $('#redo').onclick = () => emit({type: 'redo'})
     $('#clear').onclick = () => { if (confirm('Limpar todo o desenho?')) emit({type: 'clear'}) }
   }
   function coord(e) {
@@ -168,7 +194,7 @@ export function editor(root, send, full=true) {
     }
   }
   apply({type: 'clear'})
-  return {apply, data: () => ops, replace(board) { stop(); ops = board; render(paper, ops) },
+  return {apply, data: () => ops, replace(board) { stop(); ops = board; redoOps = []; render(paper, ops); updateButtons() },
     enable(value) { enabled = value; $('#brush').hidden = !value; if (!value) stop() }}
 }
 

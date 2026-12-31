@@ -1,6 +1,6 @@
 # SQLite • modelo lógico e físico inicial v1
 
-**Estado final (Etapa 8):** schema 2, 26 tabelas, 780 termos; nenhuma migração nova após a 002. Integridade, backup/restauração e estado do banco principal em [STATUS_FINAL.md](STATUS_FINAL.md).
+**Estado atual:** schema 3, 26 tabelas, 809 termos (808 ativos). A migração [003.sql](revival/migrations/003.sql) desativa somente `mesa` do tema Minecraft e acrescenta os termos solicitados que ainda não existiam, sem alterar os demais temas. Integridade, backup/restauração e estado do banco principal em [STATUS_FINAL.md](STATUS_FINAL.md).
 
 ## Atualização da Etapa 5
 

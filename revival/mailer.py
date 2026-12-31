@@ -12,7 +12,7 @@ def send_link(settings, address, purpose, raw, expires):
     if reset:
         body = (
             "Olá,\n\n"
-            "Recebemos um pedido para redefinir a senha da sua conta no Gartic Revival.\n\n"
+            "Recebemos um pedido para redefinir a senha da sua conta no Re:Art.\n\n"
             f"Acesse o link abaixo para criar uma nova senha (válido por {minutes} minutos):\n\n"
             f"{link}\n\n"
             "Se você não solicitou esta alteração, ignore este e-mail.\n"
@@ -20,13 +20,13 @@ def send_link(settings, address, purpose, raw, expires):
     else:
         body = (
             "Olá,\n\n"
-            "Use o link abaixo para confirmar sua conta no Gartic Revival "
+            "Use o link abaixo para confirmar sua conta no Re:Art "
             f"(válido por {minutes} minutos):\n\n"
             f"{link}\n\n"
             "Se você não solicitou este cadastro, ignore este e-mail.\n"
         )
     message = EmailMessage()
-    message["Subject"] = f"Gartic Revival - {subject}"
+    message["Subject"] = f"Re:Art - {subject}"
     message["From"] = settings.smtp_login
     message["To"] = address
     message.set_content(body)

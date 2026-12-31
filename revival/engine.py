@@ -54,6 +54,7 @@ class Match:
         self.done = False
         self.roster = []
         self.board = []
+        self.redo_stack = []
         self.used = set()
         self.turn = 0
         self.word = None
@@ -110,6 +111,7 @@ class Match:
             if p.ws:
                 asyncio.create_task(p.ws.close(code=1008))
             p.ws, p.sequence = ws, 0
+            self.redo_stack = []
             await self.send(p, dict(type="snapshot", messages=[]))
             for message in self.chat[-30:]:
                 await self.send(p,message)
@@ -219,6 +221,7 @@ class Match:
         self.started = self.clock()
         self.deadline = self.started + duration
         self.board, self.answers = [], []
+        self.redo_stack = []
         self.strokes = self.point_count = self.bytes = 0
         self.pen = False
         for p in self.players.values():
@@ -335,6 +338,7 @@ class Match:
             stroke = [event.get("color"), 0, batch]
             validate([stroke])
             self.board.append(stroke)
+            self.redo_stack.clear()
             self.strokes += 1
             self.point_count += 1
             self.pen = False
@@ -347,6 +351,7 @@ class Match:
                 stroke = [event.get("color"),event.get("width"),batch]
                 validate([stroke])
                 self.board.append(stroke)
+                self.redo_stack.clear()
                 self.strokes += 1
                 self.pen = True
             else:
@@ -360,10 +365,18 @@ class Match:
             self.pen = False
             if action=="clear":
                 self.board.clear()
-            elif self.board:
-                self.board.pop()
+                self.redo_stack.clear()
+            elif action=="undo":
+                if self.board:
+                    self.redo_stack.append(self.board.pop())
+            elif action=="redo":
+                require(self.redo_stack, "Nada para refazer")
+                self.board.append(self.redo_stack.pop())
         self.bytes += size
-        await self.broadcast({k:event[k] for k in ('type','points','color','width') if k in event})
+        if action == "redo":
+            await self.broadcast({"type": "redo", "stroke": self.board[-1]})
+        else:
+            await self.broadcast({k:event[k] for k in ('type','points','color','width') if k in event})
 
     async def command(self, uid, ws, msg):
         async with self.lock:
@@ -421,7 +434,7 @@ class Match:
                             await self.state()
                     await self.send(p,dict(type="answer",correct=bool(score)))
                 else:
-                    require(action in ("begin","points","fill","end","clear","undo"))
+                    require(action in ("begin","points","fill","end","clear","undo","redo"))
                     await self.draw(p,action,msg)
 
 

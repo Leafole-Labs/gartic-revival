@@ -100,6 +100,19 @@ async def mine(c,d):
         ORDER BY d.id DESC LIMIT 21 OFFSET ?""",c.uid,offset(d)))
 
 
+@endpoint("GET","/games/{number}/drawings")
+async def game_drawings(c,d,number):
+    game_id = integer(number)
+    await c.one("SELECT id FROM games WHERE id=? AND state='finished'", game_id)
+    rows = await c.rows("""SELECT d.round,gr.ordinal,gr.termSnapshot word,d.operations
+        FROM drawings d JOIN game_rounds gr ON gr.id=d.round
+        WHERE gr.game=? AND d.author=? AND d.removedAt IS NULL
+        ORDER BY gr.ordinal""", game_id, c.uid)
+    return {"game": game_id, "drawings": [
+        {"round": row["round"], "ordinal": row["ordinal"], "word": row["word"],
+         "operations": json.loads(row["operations"])} for row in rows]}
+
+
 @endpoint("GET","/drawings/{number}")
 async def drawing(c,d,number):
     row = await c.one("""SELECT d.operations FROM drawings d LEFT JOIN mural_posts p ON p.drawing=d.id

@@ -1,4 +1,4 @@
-# Estado final do projeto — Gartic Revival 0.6.0
+# Estado final do projeto — Re:Art 0.6.0
 
 **Data:** 30/12/2026
 **Situação:** Etapas 1 a 8 concluídas. Versão local estável para avaliação; sem deploy, publicação ou divulgação pública.
@@ -12,9 +12,9 @@ Monólito Python 3.12+ com aiohttp, SQLite obrigatório (WAL, `synchronous FULL`
 |Área|Implementado|
 |---|---|
 |Conta e sessão|Cadastro com ativação imediata (sem verificação de e-mail), recuperação de senha por link na caixa local ou por SMTP quando `GARTIC_EMAIL=YES`, login, logout, perfil editável, avatar PNG até 256 px, sessões com digest, expiração absoluta/inatividade, revogação, CSRF/Origin e cookies `Secure` em produção; contas legadas `pending` são ativadas automaticamente no primeiro login|
-|Salas|26 salas padrão com catálogo de 26 temas/780 termos, salas criadas, públicas/privadas com senha Argon2id, lotação atômica 2–12, edição de sala vazia, arquivamento, link, bloqueio de kick por 10 min, reserva de 10 s e tolerância de queda de 30 s|
+|Salas|26 salas padrão com catálogo de 26 temas/809 termos (808 ativos; Minecraft ajustado pela migração 003), salas criadas, públicas/privadas com senha Argon2id, lotação atômica 2–12, edição de sala vazia, arquivamento, link, bloqueio de kick por 10 min, reserva de 10 s e tolerância de queda de 30 s|
 |Partida|Motor autoritativo no servidor: espera, contagem, desenho, intervalo, resultado e gravação pendente; sorteio sem repetição, 5 ciclos ou meta, pontuação 10–20/5, chat e palpites normalizados, ferramentas básicas/completas, resposta privada, segredo só ao desenhista/revelação, reconexão com snapshot, até 12 participantes, espectadores|
-|Desenho|Canvas 640×480 com Pointer Events, 20 cores, 5 espessuras, lápis, borracha, **balde de tinta (flood fill)**, desfazer/limpar quando completo, prática livre sem conta, exportação PNG, salvamento privado, reabertura de cópia e publicação|
+|Desenho|Canvas 640×480 com Pointer Events, 20 cores, 5 espessuras, lápis, borracha, **balde de tinta (flood fill)**, desfazer/refazer/limpar quando completo, prática livre sem conta, exportação PNG na prática, exportação **PNG/JPEG** em Meus Desenhos, salvamento privado, reabertura de cópia, publicação e, ao final da partida, **Revisar Desenhos** (somente os desenhos do próprio jogador) com **Salvar em Meus Desenhos** apenas para conta autenticada (convidado só revisa)|
 |Comunidade|Perfis públicos/privados, ranking por pontos/vitórias em UTC (dia/semana/mês/ano/geral), tema vs. agregado, murais Livre e do Jogo, busca de nicks e desenhos, retirada/republicação, denúncias de usuário/mensagem/post/sala, sugestão/disputa de palavras, contato anônimo e fila de moderação com hide, disable, addWord, disableWord, reject e resolve|
 |Operação|Configuração por ambiente ou arquivo `.env` opcional na raiz (ambiente tem prioridade), escuta padrão em `0.0.0.0` (aceita `127.0.0.1`/`localhost`/IP local/`0.0.0.0` com validação same-origin; `REVIVAL_HOST=127.0.0.1` restringe ao PC), diretórios privados (`umask 077` no POSIX), backup consistente com WAL, restauração para arquivo novo, manutenção de expirados, logs JSON sem segredos, `REVIVAL_TRUSTED_PROXY` opcional para proxy reverso conhecido, `GARTIC_EMAIL=YES` com SMTP opcional (`GARTIC_EMAIL_SMTP_*`)|
 |Interface|Identidade visual histórica reconstruída, responsiva de 360 a 1366 px, navegação por teclado, modais nativos com Escape/foco, validação local, estados de carregamento/vazio/erro e Escape em menus|
@@ -25,7 +25,7 @@ Monólito Python 3.12+ com aiohttp, SQLite obrigatório (WAL, `synchronous FULL`
 
 ### 2.1 Suíte automatizada final
 
-**67 testes executados, 67 aprovados, 0 falhas, 0 erros**, com `-W error`, em 100,589 s no projeto principal e 147,688 s na instalação limpa temporária.
+**67 testes executados, 67 aprovados, 0 falhas, 0 erros**, com `-W error`, em 121,588 s no projeto principal e 147,688 s na instalação limpa temporária.
 
 |Arquivo|Testes|Escopo|
 |---|---:|---|
@@ -88,7 +88,7 @@ Verificada em diretório temporário isolado, sem copiar `.venv`, `data` nem `We
 1. Cópia do projeto e criação de `.venv` novo com Python 3.12.
 2. `pip install -r requirements.txt` usando somente o arquivo de requisitos; `pip check` sem dependências quebradas.
 3. Inicialização do servidor e banco temporário: `/health` retornou `{"status":"ok","version":"0.6.0"}`; `/`, `/diagnostico/`, `/api/v1/diagnostics`, `/api/v1/session`, `/api/v1/rooms`, `/api/v1/categories`, `/api/v1/posts`, `/api/v1/ranking`, `/static/js/portal.js` e `/static/js/layout.js` responderam 200 (layout sem `gartic.io`).
-4. Banco inicializado com schema 2, 26 tabelas e 780 termos; `python -m revival backup` gerou backup e `python -m revival restore <backup> data/restored.sqlite3` criou arquivo novo íntegro com os mesmos 26 tabelas/780 termos.
+4. Banco novo inicializado com schema 3, 26 tabelas e 809 termos (808 ativos); `python -m revival backup` gerou backup e `python -m revival restore <backup> data/restored.sqlite3` criou arquivo novo íntegro com as mesmas 26 tabelas e termos.
 5. Arquivo `.env` real criado no diretório limpo para verificar leitura automática (inclusive UTF-8 com BOM): servidor iniciou na porta/origem do arquivo e `/api/v1/session` retornou `"email": true` no modo `GARTIC_EMAIL=YES`; `.env` foi removido antes dos testes.
 6. Suíte completa executada no diretório limpo: **67 testes aprovados** em 147,688 s.
 7. Diretório temporário removido ao final; nenhum processo temporário dos ensaios permaneceu.
@@ -205,7 +205,7 @@ python validacao/compatibilidade.py
 
 ## 10. Estado de prontidão
 
-- **Banco principal:** `data/revival.sqlite3` íntegro (`integrity_check=ok`, sem violação de FK), schema 2, 26 tabelas, 780 termos. Durante as campanhas de teste permaneceu inalterado (569.344 bytes, `mtime_ns=1798654152204355100`); o uso normal de um servidor local em execução pelo operador pode gerar WAL/novos dados sem afetar o schema. Nenhum dado de teste foi inserido pelas campanhas.
+- **Banco principal:** `data/revival.sqlite3` íntegro (`integrity_check=ok`, sem violação de FK); na base nova/atualizada o schema é 3, com 26 tabelas e 809 termos (808 ativos), incluindo o ajuste do tema Minecraft da migração 003. Durante as campanhas de teste o banco principal não recebeu dados de teste; o uso normal do servidor local pelo operador pode gerar WAL/novos dados e a migração 003 é aplicada automaticamente com backup ao reiniciar uma instalação anterior.
 - **`Web archive`:** 148 arquivos, 26.215.634 bytes, hash agregado SHA-256 `da06b12179b6b21718c35c0164f37b78b4afc3b015e9dee7044f6b3cc9124c04`; não modificado.
 - **Processos temporários:** nenhum processo Python órfão ao final.
 - **Versão:** `0.6.0` no código, README, diagnóstico e relatórios; sem migração nova.

@@ -22,8 +22,27 @@ class DataTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await db.query("PRAGMA journal_mode"), [("wal",)])
             self.assertEqual(await db.query("PRAGMA foreign_keys"), [(1,)])
             self.assertEqual(await db.query("SELECT count(*) FROM sqlite_master WHERE type='table'"), [(26,)])
-            self.assertEqual(await db.query("SELECT version FROM schema_migrations ORDER BY version"), [(1,),(2,)])
-            self.assertEqual(await db.query("SELECT count(*) FROM words"), [(780,)])
+            self.assertEqual(await db.query("SELECT version FROM schema_migrations ORDER BY version"), [(1,),(2,),(3,)])
+            self.assertEqual(await db.query("SELECT count(*) FROM words"), [(809,)])
+            self.assertEqual(await db.query(
+                "SELECT count(*) FROM words w JOIN categories c ON c.id=w.category WHERE c.nameKey='minecraft' AND w.active"),
+                [(58,)])
+            self.assertEqual(await db.query("SELECT count(*) FROM words WHERE active=0"), [(1,)])
+            self.assertEqual(await db.query(
+                """SELECT count(*) FROM words w JOIN categories c ON c.id=w.category
+                   WHERE c.nameKey='minecraft' AND w.answerKey='mesa' AND w.active=0"""), [(1,)])
+            self.assertEqual(await db.query(
+                """SELECT count(*) FROM words w JOIN categories c ON c.id=w.category
+                   WHERE c.nameKey IN ('espanhol','geral') AND w.answerKey='mesa' AND w.active=1"""), [(2,)])
+            requested = {
+                "casa","castelo","torre","ponte","portal","caverna","mina","vila","barco","foguete","estatua","labirinto",
+                "creeper","zumbi","esqueleto","enderman","dragao","porco","vaca","lobo","aranha","aldeao",
+                "espada","picareta","arco","bau","tocha","cama","pocao","armadura","tnt","balde",
+                "vulcao","ilha","deserto","floresta","neve","arco iris","eclipse","praia"}
+            active = {row[0] for row in await db.query(
+                """SELECT w.answerKey FROM words w JOIN categories c ON c.id=w.category
+                   WHERE c.nameKey='minecraft' AND w.active""")}
+            self.assertTrue(requested <= active, requested - active)
             current = await Sessions(db).create()
             await db.write(lambda c: c.execute(
                 "INSERT INTO room_members(room,principal,joinedAt) VALUES(1,?,0)", (current.principal,)).rowcount)
@@ -57,11 +76,14 @@ class DataTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await db.query("SELECT name FROM rooms WHERE id=1"),[('Sala anterior',)])
             self.assertEqual(await db.query("SELECT createdAt FROM principals"),[(42,)])
             groups = await db.query("SELECT count(*) FROM words GROUP BY category,difficulty")
-            self.assertEqual(groups,[(10,)]*78)
+            self.assertEqual(sorted(groups),[(10,)]*77+[(39,)])
             self.assertFalse(await db.query("PRAGMA foreign_key_check"))
-        backup = next((self.path.parent/"backups").glob("*.sqlite3"))
-        with closing(connect(backup,True)) as old_db:
-            self.assertEqual(old_db.execute("SELECT max(version) FROM schema_migrations").fetchone(),(1,))
+        backups = list((self.path.parent/"backups").glob("*.sqlite3"))
+        versions = set()
+        for backup in backups:
+            with closing(connect(backup, True)) as old_db:
+                versions.add(old_db.execute("SELECT max(version) FROM schema_migrations").fetchone()[0])
+        self.assertEqual(versions, {1, 2})
 
     async def test_serial_writes_and_lock(self):
         async with Database(self.path) as db:
@@ -78,7 +100,7 @@ class DataTests(unittest.IsolatedAsyncioTestCase):
         backups = []
         with closing(connect(self.path)) as db:
             migrate(db, lambda: None, directory)
-            (directory / "003.sql").write_text("CREATE TABLE bad(id INTEGER); INVALID;", encoding="utf8")
+            (directory / "004.sql").write_text("CREATE TABLE bad(id INTEGER); INVALID;", encoding="utf8")
             with self.assertRaises(sqlite3.Error):
                 migrate(db, lambda: backups.append(True), directory)
             self.assertEqual(backups, [True])
