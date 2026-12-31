@@ -1,6 +1,6 @@
-# SQLite • modelo lógico e físico inicial v1
+# SQLite • modelo lógico e físico (atualizado para a versão 0.7 / schema 5)
 
-**Estado atual:** schema 3, 26 tabelas, 809 termos (808 ativos). A migração [003.sql](revival/migrations/003.sql) desativa somente `mesa` do tema Minecraft e acrescenta os termos solicitados que ainda não existiam, sem alterar os demais temas. Integridade, backup/restauração e estado do banco principal em [STATUS_FINAL.md](STATUS_FINAL.md).
+**Estado atual (0.7.0, revisão SISTEMA):** schema 5, 32 tabelas, 809 termos (808 ativos). As migrações 003 (Minecraft), 004 (amigos, bloqueios, curtidas, DMs, privacidade, auditoria e evidências) e 005 (conta reservada SISTEMA) foram validadas em bancos temporários e preservam os dados existentes; o banco principal estava em schema 4 na última leitura e receberá a 005 com backup no próximo reinício.
 
 ## Atualização da Etapa 5
 
@@ -104,3 +104,35 @@ PK e U já criam caminhos únicos. Acrescentar os seguintes índices, com nome e
 3. Backup consistente pela API de backup SQLite antes de atualizar. Verificar integrity_check e restauração em arquivo separado. Em falha reverter transação e não iniciar serviço. Reversão de versão por restauração validada com processo parado. Não copiar apenas o arquivo principal em uso.
 4. **Memória** guarda sockets, reservas, prontidão, gerações, limites, temporizadores, ordem de eventos, respostas e traços do turno aberto, placar provisório e cache de leitura. **SQLite** guarda admissões confirmadas, início de jogo e rodada antes da divulgação, conversas antes do envio, abandonos e lote final atômico antes do resultado. Repetir fechamento já confirmado lê resultado existente. Reinício marca membros abertos como saídos, cancela rodadas abertas e interrompe jogos running numa transação.
 5. Expurgar diariamente recibos e tokens vencidos, sessões expiradas e conversas com mais de 30 dias sem caso associado. Preservar mensagens referenciadas sob acesso restrito. Manter palpites corretos e créditos para auditoria, remover erros após 30 dias. Conteúdo retirado não fica público. Política de retenção de casos e contas desativadas requer revisão antes de exposição pública.
+
+## Atualização 0.7 — schema 4 (migração 004; base do schema 5)
+
+Na migração 004 o schema passou a ter **32 tabelas** e histórico de migrações 1–4; a 005 posterior mantém 32 tabelas e leva o histórico a 1–5 (ver adendo 005). A `004.sql` é incremental, roda sob a transação e o backup automático do migrador, preserva os dados existentes e altera somente o necessário:
+
+| Tabela | Definição atual (STRICT) |
+|---|---|
+| `friendships` | Reconstruída para aceitar `state IN ('pending','accepted','declined')`, mantendo `id`, `lowUser`, `highUser`, `requester`, `createdAt`, `updatedAt`, `U(lowUser,highUser)`, `CHECK(lowUser<highUser AND requester IN (lowUser,highUser))` e os índices `ix_friendships_highUser_state`/`ix_friendships_requester`; linhas existentes copiadas antes de substituir a tabela |
+| `blocks` | `blocker INTEGER REFERENCES users`, `blocked INTEGER REFERENCES users`, `createdAt`, `PK(blocker,blocked)`, `CHECK(blocker!=blocked)`, índice reverso `(blocked,blocker)` |
+| `post_likes` | `post INTEGER REFERENCES mural_posts`, `user INTEGER REFERENCES users`, `createdAt`, `PK(post,user)` (impede curtida duplicada), índices por usuário/post/data |
+| `direct_messages` | `id PK`, `sender/recipient REFERENCES users`, `body` 1–1000 com `trim` não vazio, `createdAt`, `readAt?`, `CHECK(sender!=recipient)`, índices por par direto/reverso e não lidas |
+| `user_privacy` | `user PK REFERENCES users`, `showOnline`, `showRoom`, `showActivity`, `showPosts` (0/1), `friendRequests IN ('everyone','friendsOfFriends','nobody')`, `directMessages IN ('everyone','friends','nobody')`, `updatedAt`; linha criada para cada usuário existente no backfill e para novos cadastros/setup |
+| `admin_audit` | `id PK`, `admin REFERENCES users`, `action` (≤60), `targetType` (≤30), `targetId?`, `reason` 1–2000, `metadata TEXT JSON` (padrão `{}`), `createdAt`; índices por data/id, administrador e alvo |
+| `report_evidence` | `id PK`, `caseId REFERENCES cases`, `kind IN ('directMessage','comment','post','roomMessage','user')`, `reference?`, `snapshot TEXT JSON`, `createdAt`; índice por caso |
+
+**Preservação e unicidade:** `friendships` mantém a restrição de par ordenado (`lowUser<highUser`) e requester participante; os estados `pending/accepted/declined` impedem estados inconsistentes. Amizades duplicadas são bloqueadas pela PK/UNIQUE do par; `post_likes` pela PK(post,user); DMs validam remetente/destinatário diferentes e corpo; `blocks` impede auto-bloqueio. Exclusão de conta não é feita pelas rotas; por isso as novas FKs não usam cascata e não há perda silenciosa de evidência/auditoria. Evidências de denúncia permanecem no SQLite até remoção manual do operador, mesmo após resolução do caso.
+
+**Privacidade padrão do backfill e de novos usuários:** `showOnline=1`, `showRoom=1`, `friendRequests='everyone'`, `directMessages='everyone'`, `showActivity=1`, `showPosts=1`. A ausência de linha em `user_privacy` é tratada como esses padrões nas consultas.
+
+**Reversão:** as seis novas tabelas são aditivas e podem ser removidas com processo parado após backup; a reconstrução de `friendships` não tem script down automático (o migrador só aplica versões), então a reversão exata dessa tabela exige restaurar o backup automático criado antes da 004 ou copiar os dados para uma tabela original. O backup/restauração do SQLite continua sendo o mecanismo operacional suportado.
+
+**Índices e integridade:** a 004 adiciona índices para todas as novas FKs e consultas quentes (bloqueio reverso, curtidas por post/data, DMs por par/não lidas, auditoria por alvo/data, evidência por caso). A verificação de integridade e `PRAGMA foreign_key_check` é executada após cada migração. Os dados de termos permanecem 809 (808 ativos; Minecraft com `mesa` desativada pela 003).
+
+## Atualização pós-0.7 — schema 5 (migração 005)
+
+A migração `005.sql` é uma carga de dados idempotente (sem novas tabelas ou alteração de estrutura) e cria a conta reservada `SISTEMA`, necessária como remetente persistente das DMs automáticas (`direct_messages.sender REFERENCES users`):
+
+- `principals`: insere `kind='user'`, `nick='SISTEMA'`, `nickKey='sistema'` se ainda não existir.
+- `users`: para esse principal, `name='Sistema'`, `email/emailKey='sistema@revival.invalid'`, `passwordHash='$argon2id$reserved'` (prefixo válido para o CHECK, porém hash Argon2id inutilizável; login/reset bloqueados também no código), `role='user'`, `status='active'`, `verifiedAt`/`acceptedAt` definidos, `policyVersion='1'`, `revision=1`.
+- `user_privacy`: linha da conta com `showOnline=0`, `showRoom=0`, `friendRequests='nobody'`, `directMessages='nobody'`, `showActivity=1`, `showPosts=1`, de modo que o usuário não aparece online nem recebe respostas/solicitações.
+- Garantias no código: nick/e-mail reservados em disponibilidade/cadastro, bloqueio de convidado em salas, exclusão de buscas/listas administrativas/estatísticas de usuários comuns, bloqueio de amizade/bloqueio/promoção/sanção/alteração e exclusão de pedidos de recuperação de senha. A conta permanece referenciável em `GET /users/SISTEMA` (perfil indica relação `system`) e nas conversas de DM.
+- Reversão: com processo parado e sem depender de mensagens do SISTEMA, a conta pode ser removida manualmente das tabelas dependentes e de `users`/`principals`; o backup automático anterior à migração é o caminho seguro. O histórico de versões passa a ser 1, 2, 3, 4 e 5.

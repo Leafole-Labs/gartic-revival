@@ -12,6 +12,11 @@ from pathlib import Path
 
 from aiohttp import ClientSession, CookieJar, ClientError
 
+try:
+    from tests.support import bootstrap_admin
+except ImportError:
+    from support import bootstrap_admin
+
 
 class Recovery(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -30,6 +35,7 @@ class Recovery(unittest.IsolatedAsyncioTestCase):
         self.cmd = [sys.executable, '-m', 'revival']
         self.addCleanup(self.stop)
         await self.start()
+        await bootstrap_admin(self.origin + "/", self.origin)
 
     def stop(self):
         if self.proc.poll() is None:
@@ -138,7 +144,10 @@ class Recovery(unittest.IsolatedAsyncioTestCase):
         await self.start()
         self.assertEqual((await self.call(a,'me'))['nick'],'Alice')
         self.assertEqual(before,await self.call(b,'ranking?period=all'))
-        self.assertEqual(history,await self.call(b,'users/Alice') | {'name':'Alice'})
+        viewed = await self.call(b,'users/Alice')
+        for key in ('id','nick','avatar','createdAt','points','wins','games','history'):
+            self.assertEqual(history[key],viewed[key],key)
+        self.assertEqual(viewed['relationship'],'none')
         self.assertEqual((await self.call(b,'rooms/'+code))['occupied'],0)
         self.assertEqual(len((await self.call(b,'posts?kind=game'))['rows']),1)
         with closing(sqlite3.connect(self.db)) as conn:
@@ -152,5 +161,7 @@ class Recovery(unittest.IsolatedAsyncioTestCase):
         self.env['REVIVAL_DB']=str(target)
         await self.start()
         self.assertEqual(before,await self.call(a,'ranking?period=all'))
-        self.assertEqual(history,await self.call(a,'users/Alice'))
+        restored=await self.call(a,'users/Alice')
+        for key in ('id','nick','avatar','createdAt','points','wins','games','history'):
+            self.assertEqual(history[key],restored[key],key)
         self.assertEqual(len((await self.call(b,'posts?kind=game'))['rows']),1)

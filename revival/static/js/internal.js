@@ -42,7 +42,7 @@ export const pages = {
       <small>GIF, JPG ou PNG · até 2 MiB</small>
       <div class="terms"><b>Informações de cadastro</b>
         <p>O nick será único e não poderá ser alterado. O endereço identifica a conta para recuperação de senha. O cadastro fica ativo imediatamente, sem confirmação por e-mail.</p>
-        <p>O cadastro dará acesso a perfil e murais. Os desenhos publicados devem respeitar as regras de conduta e os direitos de seus autores.</p>
+        <p>O cadastro dará acesso a perfil, amizades, mensagens e murais. Os desenhos publicados devem respeitar as regras de conduta e os direitos de seus autores. Leia os <a href="/termos/">Termos de Serviço</a> e a <a href="/privacidade/">Política de Privacidade</a>.</p>
         <button type="button" data-privacy>Privacidade</button>
       </div>
       <label class="accept"><input type="checkbox" required> Eu li as informações acima e estou de acordo com as mesmas.</label>

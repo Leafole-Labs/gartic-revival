@@ -7,7 +7,7 @@ import re
 from aiohttp import web
 from PIL import Image
 
-from . import mailer
+from . import mailer, system
 from .api import Invalid, endpoint, limit, nick, require, text
 from .auth import HOUR, digest, token
 from .config import private_path
@@ -49,13 +49,18 @@ def issue(db, uid, purpose, raw, expires):
 
 @endpoint("GET", "/availability")
 async def available(c, d):
-    return {"available": not await c.rows("SELECT 1 FROM principals WHERE nickKey=?", nick(d.get("nick")).lower())}
+    login = nick(d.get("nick"))
+    if system.is_reserved_nick(login):
+        return {"available": False}
+    return {"available": not await c.rows("SELECT 1 FROM principals WHERE nickKey=?", login.lower())}
 
 
 @endpoint("POST", "/users")
 async def register(c, d):
     limit(c.s, ("register", c.ip), 10, 3600)
     name, login, address = text(d.get("name"), 40), nick(d.get("nick")), email(d.get("email"))
+    require(not system.is_reserved_nick(login), "Este nick é reservado.", 409)
+    require(address != system.EMAIL, "Este e-mail é reservado.", 409)
     require(d.get("accepted") is True and email(d.get("confirmEmail")) == address)
     hashed = await c.s.passwords.hash(password(d))
     avatar = None
@@ -69,6 +74,9 @@ async def register(c, d):
         db.execute("""INSERT INTO users(id,name,email,emailKey,passwordHash,role,status,acceptedAt,
                    policyVersion,revision,avatar,verifiedAt) VALUES(?,?,?,?,?,'user','active',?,'1',1,?,?)""",
                    (uid, name, address, address, hashed, stamp, avatar, stamp))
+        db.execute("""INSERT INTO user_privacy(user,showOnline,showRoom,friendRequests,directMessages,
+                   showActivity,showPosts,updatedAt) VALUES(?,1,1,'everyone','everyone',1,1,?)""",
+                   (uid, stamp))
 
     await c.db.write(create)
     return {"active": True}
@@ -82,8 +90,9 @@ async def request_link(c, d):
     limit(c.s, ("links", c.ip), 12, 3600)
     limit(c.s, ("link", address), 3, 3600)
     purpose = "reset" if reset else "verify"
-    users = await c.rows("SELECT id FROM users WHERE emailKey=? AND status=?", address,
-                         "active" if reset else "pending")
+    users = await c.rows("""SELECT u.id FROM users u JOIN principals p ON p.id=u.id
+        WHERE u.emailKey=? AND u.status=? AND p.nickKey!=?""", address,
+                         "active" if reset else "pending", system.NICK_KEY)
     delivery = "email" if c.s.settings.email_enabled else "local"
     if users:
         uid = users[0]["id"]
@@ -138,14 +147,22 @@ async def confirm(c, d):
 async def login(c, d):
     login = nick(d.get("nick")).lower()
     text(d.get("password"), 128)
+    require(login != system.NICK_KEY, "Credenciais inválidas", 401)
     limit(c.s, ("login", c.ip), 30, 600)
     key = ("loginNick", login)
     limit(c.s, key, 5, 600)
-    rows = await c.rows("SELECT u.id,passwordHash,status FROM users u JOIN principals p ON p.id=u.id WHERE nickKey=?", login)
+    rows = await c.rows("""SELECT u.id,passwordHash,status,until FROM users u
+        JOIN principals p ON p.id=u.id WHERE nickKey=?""", login)
     require(rows and await c.s.passwords.verify(rows[0]["passwordHash"], d['password']), "Credenciais inválidas", 401)
-    require(rows[0]["status"] in ("active", "pending"), "Conta desativada ou suspensa.", 403)
+    status = rows[0]["status"]
+    if status == "suspended" and rows[0]["until"] is not None and rows[0]["until"] <= now():
+        await c.db.write(lambda db: db.execute(
+            "UPDATE users SET status='active',until=NULL WHERE id=? AND status='suspended'",
+            (rows[0]["id"],)).rowcount)
+        status = "active"
+    require(status in ("active", "pending"), "Conta desativada ou suspensa.", 403)
     c.s.limits.pop(key, None)
-    if rows[0]["status"] == "pending":
+    if status == "pending":
         # Contas antigas pendentes passam a ser ativadas no primeiro login,
         # sem depender de confirmação por e-mail.
         stamp = now()

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Política de Privacidade - Re:Art</title>
+  <link rel="icon" type="image/png" href="/static/img/favicon.png">
+  <link rel="stylesheet" href="/static/css/portal.css">
+  <link rel="stylesheet" href="/static/css/blocks.css">
+  <link rel="stylesheet" href="/static/css/legal.css">
+</head>
+<body class="internal legal-page">
+  <header><div class="mast"><div class="wrap"><a class="logo" href="/"><img src="/static/img/logoHome2x.png" width="228" height="82" alt="Re:Art"></a></div></div>
+    <div class="blue"><div class="wrap"><span></span><nav aria-label="Principal">
+      <a href="/">Home</a><a href="/termos/">Termos de Serviço</a><a href="/privacidade/">Política de Privacidade</a><a href="/contato/">Contato</a>
+    </nav></div></div></header>
+  <main class="wrap"><article>
+    <section><div class="bar"><h1>Política de Privacidade</h1></div>
+    <div class="legal-content">
+      <div class="legal-top"><span>Documento específico do Re:Art — atualizado em dezembro de 2026.</span><a href="/">Voltar ao portal</a></div>
+      <div class="legal-note">Esta política descreve o que esta instalação do Re:Art realmente coleta e armazena. O banco principal é um arquivo SQLite no servidor do operador, e não há criptografia de ponta a ponta. O operador local tem acesso técnico ao arquivo do banco e aos backups; a administração do portal usa rotas próprias, com limitações e registro de auditoria.</div>
+
+      <h2>1. Dados de cadastro e perfil</h2>
+      <ul>
+        <li><b>Conta:</b> nick (único), nome, endereço de e-mail, hash Argon2id da senha, avatar opcional em PNG, papel (usuário comum ou administração), estado da conta (ativa, pendente legada, suspensa ou desativada), datas de cadastro/aceite, versão de política, revisão e, quando houver, prazo de suspensão.</li>
+        <li><b>Perfil público:</b> nick, data de criação, avatar, pontuação, vitórias, número de partidas classificadas e histórico recente de partidas públicas. O nome real não é mostrado a terceiros no perfil. A visibilidade do histórico e das publicações pode ser reduzida nas configurações de privacidade.</li>
+        <li><b>E-mail:</b> usado para identificar a conta e, se o operador habilitar SMTP, para enviar o link de redefinição de senha. Com o e-mail desligado, a opção de recuperação não aparece na interface e a caixa local não é divulgada.</li>
+        <li><b>Avatar:</b> imagens enviadas são processadas localmente com Pillow, redimensionadas para até 256 px e convertidas para PNG sem metadados.</li>
+      </ul>
+
+      <h2>2. Sessões e cookies</h2>
+      <p>O portal usa dois cookies próprios de sessão: <code>sid</code> (identificador secreto da sessão, HttpOnly, SameSite=Lax, Secure em produção) e <code>csrf</code> (token de proteção contra CSRF, legível pelo JavaScript do próprio portal, SameSite=Lax). A sessão fica registrada na tabela <code>user_sessions</code> do SQLite, com data de criação, último acesso, expiração e eventual revogação. A validade máxima é de 7 dias; o acesso é atualizado durante o uso e sessões revogadas/expiradas são limpas periodicamente. O portal não usa cookies de publicidade nem rastreadores próprios.</p>
+
+      <h2>3. Desenhos, publicações, curtidas e comentários</h2>
+      <p>Desenhos livres e de partidas ficam armazenados como operações de traço no SQLite. Ao publicar no mural, são acrescentados título, estado da publicação (visível, retirada ou oculta), datas e eventuais vínculos com a partida. Curtidas registram o desenho, a conta que curtiu e a data; o banco impede mais de uma curtida da mesma conta no mesmo desenho. Comentários guardam autor, texto, data e eventual data de remoção. Conteúdo ocultado ou removido pode continuar no banco para moderação e evidência, mesmo sem aparecer no mural.</p>
+
+      <h2>4. Amizades, presença, bloqueios e privacidade</h2>
+      <ul>
+        <li><b>Amizades e solicitações:</b> guardamos os pares de contas, quem solicitou, o estado (pendente, aceito ou recusado) e datas.</li>
+        <li><b>Presença:</b> o status online é calculado a partir de conexões WebSocket reais e sessões válidas no momento da consulta; não é um histórico de localização. Se a pessoa desligar a visibilidade online, ela aparece como offline. Se mostrar a sala estiver desligado, nenhum dado de sala é compartilhado; salas privadas nunca expõem código ou nome a amigos. A localização em sala só é consultada enquanto a conexão/sessão está ativa.</li>
+        <li><b>Bloqueios:</b> guardamos quem bloqueou quem e a data. O bloqueio afeta amizades, mensagens privadas, curtidas e comentários entre as duas contas. A outra pessoa não recebe uma lista de quem a bloqueou nem uma mensagem dizendo isso.</li>
+        <li><b>Configurações:</b> guardamos preferências de visibilidade online, sala, histórico de atividades, publicações e quem pode enviar pedidos de amizade e mensagens privadas. O padrão inicial permite amizades e mensagens de qualquer conta cadastrada, salvo bloqueio, e mostra presença e perfil conforme descrito acima; a pessoa pode alterar a qualquer momento em Configurações.</li>
+      </ul>
+
+      <h2>5. Mensagens privadas e mensagens de sala</h2>
+      <p>Mensagens de sala ficam na tabela <code>messages</code> e são visíveis aos participantes da sala/grupo. Mensagens privadas ficam em <code>direct_messages</code> com remetente, destinatário, texto, data de envio e data de leitura; não há criptografia de ponta a ponta. A administração não possui uma tela para listar conversas privadas de todas as pessoas. Entretanto, o arquivo SQLite é acessível ao operador técnico do servidor, e mensagens privadas denunciadas podem ser acessadas pela administração por um endpoint específico que registra em auditoria quem acessou, quando e qual caso motivou o acesso. O texto original permanece no banco mesmo se uma denúncia for encerrada; evidências de denúncias são mantidas até remoção pelo operador.</p>
+
+      <h2>6. Denúncias, moderação e auditoria</h2>
+      <p>Denúncias armazenam tipo, motivo, autoria, conta alvo quando houver, vínculo com post/comentário/mensagem/sala, estado, administrador responsável, datas e eventual evidência (para comentários e mensagens privadas denunciadas). Ações administrativas registram administrador, ação, alvo, data, motivo e metadados relevantes; acessos a evidências privadas também são registrados. Usuários comuns não têm acesso a esses registros nem permissão para alterá-los pelas rotas do portal.</p>
+
+      <h2>7. Registros técnicos e logs</h2>
+      <p>O servidor gera logs técnicos com data/hora, identificador de requisição, status HTTP, método, eventos de início/parada, erros (tipo da exceção) e eventos de envio de e-mail sem o conteúdo da senha. Limites de frequência usam o endereço IP em memória, sem gravar o IP no banco SQLite. Se a instalação estiver atrás de um proxy reverso, CDN ou hospedagem, essa infraestrutura pode registrar IP, User-Agent, horário e caminho da requisição conforme a configuração do operador; o código do Re:Art não controla esses registros externos. A tabela de sessões registra o último acesso em milissegundos Unix, sem gravar User-Agent.</p>
+
+      <h2>8. Finalidades e compartilhamento</h2>
+      <p>Os dados são tratados para cadastrar e autenticar contas, operar salas e partidas, manter ranking, murais, amizades, mensagens e privacidade, prevenir abuso/spam/manipulação, atender denúncias e manter auditoria de moderação. Não vendemos dados nem exibimos anúncios de terceiros no código do Re:Art. O compartilhamento ocorre apenas com o próprio operador da instalação e com prestadores técnicos por ele escolhidos (por exemplo, servidor, proxy ou SMTP configurado para recuperação de senha, que recebe o e-mail e o link), ou quando necessário para atender obrigação legal aplicável. O envio por SMTP inclui o endereço de e-mail e o link de redefinição; não inclui senha.</p>
+
+      <h2>9. Retenção e exclusão</h2>
+      <ul>
+        <li>Sessões expiradas ou revogadas, tokens consumidos/expirados e recibos de requisições são limpos periodicamente. Mensagens de sala com mais de 30 dias são apagadas quando não estão ligadas a um caso de denúncia; tentativas de resposta erradas com mais de 30 dias também são limpas.</li>
+        <li>Desenhos, publicações, comentários removidos, curtidas, amizades, bloqueios, configurações e mensagens privadas permanecem no SQLite até serem removidos pelo próprio fluxo (quando existir) ou pelo operador. Comentários removidos mantêm o registro com data de remoção para moderação. Mensagens privadas não têm exclusão automática nesta versão.</li>
+        <li>Denúncias, evidências e auditoria são mantidas para segurança e moderação; o operador pode removê-las manualmente quando não forem mais necessárias, observadas obrigações aplicáveis.</li>
+        <li>Backups automáticos de migração e backups manuais ficam em <code>data/backups</code> no servidor e podem conter dados antigos já removidos do banco ativo; a retenção de backups depende do operador.</li>
+        <li>Não há exclusão automática de conta na interface. Pedidos de encerramento/remoção podem ser feitos pelo <a href="/contato/">Contato</a>; o operador pode desativar a conta e remover registros diretamente do SQLite/backups, preservando o que for necessário para denúncias, segurança ou obrigação legal. A exclusão pode não ser imediata nem alcançar cópias externas feitas pelo operador.</li>
+      </ul>
+
+      <h2>10. Direitos e contato</h2>
+      <p>Você pode consultar e corrigir nome, senha e avatar no próprio perfil, alterar configurações de privacidade, remover a própria publicação ou comentário, bloquear/desbloquear contas e encerrar sessões. Para solicitar acesso, correção, esclarecimento ou remoção de dados que não estejam disponíveis na interface, use o formulário em <a href="/contato/">/contato/</a>, informando o nick da conta. O operador pode precisar confirmar a titularidade antes de atender pedidos sensíveis. Não há encarregado de proteção de dados, certificação de segurança ou declaração de conformidade legal específica nesta versão; esta política apenas descreve práticas reais e limitações do projeto.</p>
+      <small>O Re:Art é um projeto independente e não tem ligação com o Gartic da onrizon. Esta página faz parte da documentação legal do próprio portal.</small>
+    </div></section>
+  </article></main>
+  <footer><div class="wrap bottom"><span>Esse é um projeto independente e não tem ligação com o Gartic da onrizon.</span>
+    <a href="/termos/">Termos de Serviço</a><a href="/privacidade/">Política de Privacidade</a><a href="/contato/">Contato</a></div></footer>
+</body>
+</html>

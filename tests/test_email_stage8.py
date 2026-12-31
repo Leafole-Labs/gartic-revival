@@ -14,6 +14,11 @@ from revival.app import create_app
 from revival.config import Settings
 from revival.services import SERVICES
 
+try:
+    from tests.support import bootstrap_admin
+except ImportError:
+    from support import bootstrap_admin
+
 
 class FakeSMTP:
     instances = []
@@ -62,6 +67,7 @@ class EmailStage8(unittest.IsolatedAsyncioTestCase):
         server = TestServer(app)
         await server.start_server()
         self.addAsyncCleanup(server.close)
+        await bootstrap_admin(server, settings)
         return app, server
 
     async def client(self, server, settings):

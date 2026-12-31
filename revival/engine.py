@@ -146,6 +146,7 @@ class Match:
 
         await self.db.write(leave)
         del self.players[uid]
+        await self.service.notify_presence(uid)
         if p.ws:
             asyncio.create_task(p.ws.close(code=1000))
         if not self.players:

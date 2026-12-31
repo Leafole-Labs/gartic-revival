@@ -99,3 +99,33 @@ Além disso, `tests/test_features.py` cobre reconexão, espectador, timeout, fal
 - **Moderador local:** parar o servidor, executar `.\.venv\Scripts\python -m revival moderator Nick` (ou `.venv/bin/python`), reiniciar e entrar na conta. Não há senha administrativa padrão.
 - **Backup e restauração:** `.\.venv\Scripts\python -m revival backup` grava em `backups/` ao lado do banco; `.\.venv\Scripts\python -m revival restore <backup> <novo-arquivo>`, depois iniciar com `REVIVAL_DB` apontando para o arquivo novo. Mensagens de erro de configuração/backup/restauração são apresentadas sem traceback.
 - **Limpeza e manutenção:** tokens expirados/consumidos, sessões vencidas/revogadas, recibos, sessões anônimas sem vínculo, mensagens antigas sem denúncia e palpites errados antigos são limpos na inicialização e diariamente; arquivos correspondentes da caixa são removidos.
+
+## 9. Integração 0.7 — recursos sociais, privacidade e administração
+
+A integração 0.7 foi feita sem novo processo ou serviço: o mesmo monólito aiohttp atende HTTP, WebSocket e SQLite. Foram conectados os seguintes fluxos ponta a ponta:
+
+1. **Setup → portal/admin:** `routes.home_page` decide pela existência de moderador; `api.endpoint` bloqueia APIs antes do setup (exceto setup/sessão/disponibilidade/saúde/diagnóstico). O setup usa o mesmo Argon2id, sessão e cookies do login; a sessão administrativa criada acessa `/admin/` e as APIs `admin/*` com `role='moderator'` verificado no servidor. O middleware de erros foi corrigido para preservar `HTTPFound` (sem isso o redirecionamento para `/` era transformado em JSON 302 inválido).
+2. **Contas → social:** cadastro cria linha padrão em `user_privacy`; login/perfil/`/me` consultam privacidade; contas legadas recebem backfill pela migração. Usuários suspensos/desativados não autenticam; suspensão revoga sessões/tokens e derruba sockets via `Services.revoke_connections`.
+3. **WebSocket → presença/DMs:** o handshake aceita `sync` sem `room`; essas conexões entram em `Services.social_clients` e recebem apenas eventos `social`, enquanto sockets de partida continuam isolados. `online_users()` cruza sockets com sessões válidas. `notify_presence()` avisa amigos aceitos em conexão/desconexão de sockets e em `rooms.join`/`Match.remove`; `notify_social()` entrega DMs/amigos/comentários às sessões da conta. O frontend mantém a conexão social e atualiza amigos/badges/conversas sem recarregar.
+4. **Comunidade/privacidade:** `GET /users`, `/posts`, `/drawings`, curtidas, comentários, destaques, perfil e follow aplicam privacidade/bloqueio no servidor; não apenas na interface. Likes usam PK única e transação no escritor; comentários validam tamanho/frequência e o frontend escapa HTML (CSP sem inline). Destaques consultam curtidas reais e excluem curtidas próprias/repetidas do score.
+5. **DMs/reportes/admin:** DMs são persistidas em tabela própria; abrir conversa marca leitura; `POST /messages/{uid}` valida bloqueio/privacidade/destinatário e notifica só o destinatário. Denúncia de DM/comentário cria `cases` + snapshot `report_evidence` na mesma transação; a fila de casos não inclui o corpo da DM. Apenas `/admin/reports/{id}/evidence` devolve a evidência e registra `view_evidence` em `admin_audit`. A moderação pode ocultar/restaurar post, remover/restaurar comentário, suspender/reativar usuário, promover outra conta ativa a moderador/remover a administração de outro moderador (sem autodemissão) e encerrar caso com justificativa; tudo registra auditoria.
+6. **Legal/interface:** `/termos/` e `/privacidade/` são HTML real servido por `routes`, com CSS compartilhado e links no rodapé; modal de privacidade continua disponível como resumo dinâmico. A interface mantém a identidade visual existente, adiciona apenas componentes internos (amigos, mensagens, privacidade, admin) e não cria dependências novas.
+7. **Migração/persistência:** `004.sql` e `005.sql` foram validadas em banco temporário vindo da versão 3 com amizade/desenho/publicação/comentário; dados preservados, privacidade preenchida, conta `SISTEMA` criada com privacidade restritiva, FKs íntegras. Reinícios com o mesmo SQLite confirmaram persistência de DMs (inclusive mensagens do SISTEMA), amizades, sanções e auditoria.
+8. **Mensagens do SISTEMA:** resoluções/rejeições/outras ações de casos `report` (nas rotas admin e legado) inserem DM do `SISTEMA` ao autor da denúncia na mesma transação e notificam via WebSocket social; não há envio para contato/sugestão/disputa nem resposta à conta reservada.
+
+### Verificações 0.7
+
+- `tests/test_social_stage9.py` (6 testes), `tests/test_admin_stage9.py` (6 testes) e `tests/test_system_messages.py` (2 testes) somados à suíte anterior: 81 testes aprovados com `-W error`.
+- `validacao/social_0_7.py` com Playwright em Chrome e Edge: setup pela UI, admin, amigos/presença em tempo real, DMs, curtidas/comentários XSS, destaques, denúncia/moderação, sanção/reativação, promoção/remoção de moderador, mensagem automática do SISTEMA após a decisão da denúncia, privacidade e legal.
+- `validacao/funcional.py` (Chrome) e `validacao/compatibilidade.py` (Chrome/Edge e modo e-mail) reaprovados após adapter os scripts para criar o administrador inicial no banco temporário.
+- Nenhum arquivo de `Web archive` foi alterado; banco principal não recebeu dados de teste.
+
+### Problemas encontrados durante a integração 0.7
+
+- Redirecionamentos `HTTPFound` convertidos incorretamente pelo middleware de erros: corrigido.
+- `users.createdAt` inexistente em consultas administrativas (a coluna é em `principals`): corrigido.
+- Tela de conversa vazia não mostrava o formulário de mensagem por retorno antecipado de renderização: corrigido.
+- `run(...)()` indevido no handler de ações de amigos no frontend: corrigido.
+- Destaques sem contagem de comentários para o modal: acrescentado.
+- Limites de frequência ajustados para permitir paginação legítima de 20+ itens sem remover proteção contra abuso.
+- Testes/scripts legados adaptados ao setup obrigatório sem enfraquecer autenticação/autorização.

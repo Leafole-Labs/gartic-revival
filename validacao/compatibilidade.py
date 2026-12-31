@@ -13,6 +13,11 @@ from urllib.request import urlopen
 
 from playwright.sync_api import sync_playwright
 
+try:
+    from apoio import bootstrap_admin_http
+except ImportError:
+    from validacao.apoio import bootstrap_admin_http
+
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON = ROOT / (".venv/Scripts/python.exe" if os.name == "nt" else ".venv/bin/python")
 
@@ -173,6 +178,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         wait_health(origin, process)
+        bootstrap_admin_http(origin)
         with sync_playwright() as pw:
             for channel in os.getenv("REVIVAL_BROWSERS", "chrome,msedge").split(","):
                 channel = channel.strip()
@@ -208,6 +214,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         wait_health(origin, process)
+        bootstrap_admin_http(origin)
         with sync_playwright() as pw:
             for channel in os.getenv("REVIVAL_BROWSERS", "chrome,msedge").split(","):
                 channel = channel.strip()

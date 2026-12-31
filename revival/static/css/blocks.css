@@ -154,3 +154,79 @@ dt { font-weight:bold }
   .tabs button { padding:0 12px }
   footer .wrap { justify-content:center; text-align:center }
 }
+.nav-badge { display:inline-block; min-width:16px; padding:0 4px; border-radius:9px; background:#d83b2f; color:#fff; font:bold 11px/16px Arial; text-align:center; vertical-align:top; text-shadow:none; margin-left:2px }
+.presence { display:inline-block; width:9px; height:9px; border-radius:50%; background:#999; margin-right:5px; vertical-align:middle }
+.presence.online { background:#39a845; box-shadow:0 0 0 2px #c9eccd }
+.presence.offline { background:#aaa }
+.friend-area { border-top:1px dotted #aaa; margin-top:8px; padding-top:8px }
+.friend-row,.admin-user { padding:9px 6px; border-bottom:1px dotted #aaa; display:flex; align-items:center; gap:7px; flex-wrap:wrap }
+.friend-row b { flex:none }
+.friend-row>a { font-weight:bold }
+.friend-actions { display:flex; gap:5px; flex-wrap:wrap; width:100% }
+.friend-row button,.friend-actions button,.admin-user button,.admin-actions button,#adminReports button { font:bold 12px var(--din); padding:4px 8px; border:1px solid #aaa; border-radius:3px; background:linear-gradient(#fafafa,#d6d6d6); color:#333; text-transform:uppercase }
+#friends h3,#messages h3,#privacySettings h3,#admin h2,#admin h3 { font:bold 19px var(--din); color:#0069a7; text-transform:uppercase; margin:16px 0 6px; border-bottom:1px dotted #aaa; padding-bottom:4px }
+#friends .search { margin:0 0 8px }
+.friend-actions .gray,.friend-row .gray { color:#333 }
+.messages-layout { display:grid; grid-template-columns:230px 1fr; gap:14px; min-height:380px }
+.conversation-panel { border-right:1px dotted #aaa; padding-right:8px }
+.conversation-list { display:flex; flex-direction:column; gap:4px }
+.conversation { text-align:left; padding:7px; border:1px solid #ccc; border-radius:4px; background:linear-gradient(#fff,#eee); color:#333; display:flex; flex-direction:column; gap:3px }
+.conversation.selected { background:#d9f0fa; border-color:#0077b8 }
+.conversation .unread { align-self:flex-end; background:#d83b2f; color:#fff; border-radius:8px; padding:0 5px; font-size:11px }
+.conversation small { margin:0; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.chat-panel { display:flex; flex-direction:column; min-width:0 }
+.chat-header { font:bold 20px var(--din); padding-bottom:6px; border-bottom:1px dotted #aaa; min-height:30px }
+.chat-notice { color:#9c2816; font-weight:bold; min-height:18px }
+.chat-messages { height:300px; overflow:auto; background:#fff; border:1px solid #bbb; padding:8px; display:flex; flex-direction:column; gap:7px }
+.dm { max-width:78%; display:flex; flex-direction:column; gap:2px }
+.dm.mine { align-self:flex-end; align-items:flex-end }
+.dm.theirs { align-self:flex-start; align-items:flex-start }
+.dm .bubble { background:#e6f1f7; border:1px solid #b9d4e2; padding:6px 9px; border-radius:8px; white-space:pre-wrap; overflow-wrap:anywhere }
+.dm.mine .bubble { background:#fff0cc; border-color:#e6c477 }
+.dm small { margin:0; text-align:inherit; font-size:11px }
+.dm small button { font-size:11px; color:#075784; margin-left:5px }
+.chat-form { display:flex; gap:6px; margin-top:8px; align-items:flex-end }
+.chat-form textarea { flex:1; min-height:54px; resize:vertical }
+.chat-form .orange { height:43px }
+#loadOlder { margin:6px 0; height:30px; font-size:13px; align-self:flex-start }
+.comment-form textarea { width:100%; min-height:60px; resize:vertical }
+.comment { border-bottom:1px dotted #bbb; padding:6px 0 }
+.comment p { margin:3px 0 }
+.comment-body { white-space:pre-wrap; overflow-wrap:anywhere }
+.comment small { display:inline; margin:0; text-align:left; font-size:11px }
+.art-actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap }
+.art-actions .gray,.art-actions .orange { height:34px; font-size:15px }
+.gallery .likes { float:right; color:#8a5a00; font-weight:bold; white-space:nowrap }
+#comments { max-height:300px; overflow:auto; border-top:1px dotted #aaa; padding-top:5px }
+#comments h3 { font:bold 17px var(--din); color:#0069a7; text-transform:uppercase; margin:5px 0 }
+#commentsMore .gray { height:32px; font-size:13px; margin-top:6px }
+.privacy-help { display:block; text-align:left; font:12px/1.4 Arial; color:#555; margin:3px 0 }
+#privacyForm label>span:last-child { text-align:left }
+#privacyForm .privacy-help { text-align:center }
+#privacySettings .fields>label:not(.accept) { grid-template-columns:240px minmax(0,1fr); text-align:left }
+.admin-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-bottom:10px }
+.admin-stat { background:linear-gradient(#fff,#e9eef2); border:1px solid #b8c7d1; border-radius:5px; padding:10px 6px; text-align:center; box-shadow:0 1px 2px #0002 }
+.admin-stat b { display:block; font:bold 25px var(--din); color:#0069a7 }
+.admin-stat span { display:block; font-size:11px; color:#444; margin-top:2px }
+.admin-toolbar { display:flex; align-items:center; gap:8px; margin:6px 0 }
+.admin-report,.admin-user,.admin-row { border:1px solid #ccc; border-radius:5px; background:#fff; padding:9px 10px; margin:7px 0 }
+.admin-report h3 { margin:0 0 5px; border:0; font-size:16px; text-transform:none }
+.admin-report input[name=reason],.admin-user .admin-reason { width:min(330px,100%) }
+.admin-report input[type=number],.admin-user input[type=number] { width:65px }
+.admin-actions { display:flex; gap:5px; flex-wrap:wrap; margin-top:6px }
+.admin-table { display:flex; flex-direction:column; gap:4px }
+.admin-row { margin:0; font-size:12px; line-height:1.5 }
+.admin-row p { margin:3px 0 0 }
+.admin-evidence pre { white-space:pre-wrap; overflow-wrap:anywhere; background:#f7f7f7; border:1px solid #ddd; padding:8px; max-height:220px; overflow:auto }
+.setup-page main.wrap { max-width:680px; display:block; padding:24px 10px }
+.setup-page article { width:100% }
+.setup-form { max-width:520px; margin:0 auto }
+.setup-page .intro { text-align:left; line-height:1.6 }
+@media(max-width:799px) {
+  .messages-layout { grid-template-columns:1fr }
+  .conversation-panel { border-right:0; border-bottom:1px dotted #aaa; padding:0 0 10px }
+  .conversation-list { flex-direction:row; overflow-x:auto }
+  .conversation { min-width:170px }
+  .admin-stats { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #privacySettings .fields>label:not(.accept) { grid-template-columns:1fr }
+}

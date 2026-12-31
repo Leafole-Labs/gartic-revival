@@ -11,7 +11,7 @@ from .routes import routes
 from .services import SERVICES, Services
 from .util import log, origin_matches, request_origin, wildcard_host
 from .websocket import socket
-from . import accounts, rooms, community
+from . import accounts, rooms, community, social, admin
 from .api import routes as api_routes
 from .engine import timers
 
@@ -36,6 +36,8 @@ async def errors(request, handler):
         if request.headers.get("Sec-Fetch-Site") == "cross-site" and request.path.startswith(("/api/","/ws/")):
             raise web.HTTPForbidden()
         return await handler(request)
+    except web.HTTPRedirection:
+        raise
     except web.HTTPException as exc:
         status = exc.status
         headers = {"Allow": exc.headers["Allow"]} if "Allow" in exc.headers else {}

@@ -11,6 +11,11 @@ from revival.app import create_app
 from revival.config import Settings
 from revival.services import SERVICES
 
+try:
+    from tests.support import bootstrap_admin
+except ImportError:
+    from support import bootstrap_admin
+
 
 class ServerTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -21,6 +26,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         self.client = TestClient(TestServer(self.app), cookie_jar=CookieJar(unsafe=True))
         await self.client.start_server()
         self.addAsyncCleanup(self.client.close)
+        await bootstrap_admin(self.client, self.settings)
         self.headers = {"Origin": self.settings.origin}
 
     async def open_socket(self, **options):
@@ -39,7 +45,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         for path in ("/static/status.js", "/static/status.css", "/static/img/favicon.png", "/health"):
             self.assertEqual((await self.client.get(path)).status, 200)
         r = await self.client.get("/api/v1/diagnostics")
-        self.assertEqual(await r.json(), {"schema": 3, "journal": "wal", "foreignKeys": True})
+        self.assertEqual(await r.json(), {"schema": 5, "journal": "wal", "foreignKeys": True})
 
     async def test_portal_routes_and_assets(self):
         for path in ("/", "/cadastro/", "/contato/", "/destaques/", "/sobre/"):
@@ -147,6 +153,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(response.status, 200)
             session = await response.json()
             base = f"{response.url.scheme}://{response.url.host}:{response.url.port}"
+            await bootstrap_admin(base + "/", base)
             csp = response.headers["Content-Security-Policy"]
             self.assertIn(f"ws://{response.url.host}:{response.url.port}", csp)
             self.assertIn(f"wss://{response.url.host}:{response.url.port}", csp)

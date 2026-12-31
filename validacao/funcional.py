@@ -12,6 +12,11 @@ from urllib.request import urlopen
 
 from playwright.sync_api import sync_playwright, expect
 
+try:
+    from apoio import bootstrap_admin_http
+except ImportError:
+    from validacao.apoio import bootstrap_admin_http
+
 
 def verify(browser, origin, box):
     errors = []
@@ -322,6 +327,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
                     break
             except OSError:
                 time.sleep(.1)
+        bootstrap_admin_http(origin)
         browser=pw.chromium.launch(channel=os.getenv('REVIVAL_BROWSER','chrome'))
         try:
             verify(browser,origin,box)

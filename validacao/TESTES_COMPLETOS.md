@@ -217,3 +217,44 @@ Nenhum defeito funcional, de segurança, de concorrência ou de persistência da
 - **Banco principal e `Web archive`:** o `Web archive` permaneceu intacto (148 arquivos, 26.215.634 bytes); o banco principal permanece íntegro (schema 2, 26 tabelas, 780 termos, `integrity_check=ok`, FKs 0) e não recebeu dados das campanhas de teste; atividade normal de servidor local em execução pelo operador pode gerar WAL sem alterar o schema. Nenhum processo dos ensaios ficou órfão.
 
 Estado consolidado, decisões operacionais, riscos e parecer final em [STATUS_FINAL.md](../STATUS_FINAL.md).
+
+## 9. Adendo 0.7 — recursos sociais, privacidade e administração
+
+**Data:** 31/12/2026. **Escopo:** validação incremental da versão 0.7.0, somente com bancos/caixas/portas temporários; nenhum dado no banco principal e nenhum arquivo de `Web archive` alterado.
+
+### 9.1 Suíte automatizada
+
+Comando executado na raiz:
+
+```powershell
+.\.venv\Scripts\python -W error -m unittest discover -s tests -p "test_*.py"
+```
+
+Resultado: **81 testes aprovados, 0 falhas, 0 erros**.
+
+| Arquivo | Testes | Novidades / cobertura |
+|---|---:|---|
+| `tests/test_social_stage9.py` | 6 | Ciclo de amizade, recusa/cancelamento, solicitações concorrentes, presença WebSocket/desconexão em tempo real, privacidade/follow em sala pública/privada/cheia/oculta, bloqueios simétricos sem vazamento, curtidas duplicadas/concorrentes, comentários XSS/paginação/limites, destaques 7 dias e anti-manipulação, DMs tempo real/isolamento/privacidade/paginação/persistência após reinício, privacidade de perfil/atividades/publicações |
+| `tests/test_system_messages.py` | 2 | Conta reservada SISTEMA (seed, hash inutilizável, privacidade restritiva, bloqueio de cadastro/login/reset/convite/bloqueio/amizade/promoção/sanção, ocultação em buscas/estatísticas) e mensagens automáticas reais em tempo real/persistidas para decisões de denúncia (rejeitada, aceita/resolvida, publicação ocultada/restaurada, comentário removido/restaurado, suspensão/reativação, fluxo legado; sem mensagem para sugestões) |
+| `tests/test_admin_stage9.py` | 6 | Gate de setup, páginas legais, validação/CSRF, setup concorrente (1×200, 4×409), não reabertura, proteção de `/admin/` e APIs, sanções/reativação/histórico/auditoria/persistência, moderação de posts/comentários, evidência de DM somente por caso + auditoria de acesso, ausência de listagem administrativa de DMs, promoção/remoção de moderador com permissão/CSRF/auditoria, upgrade 003→004 com dados preservados e backfill de privacidade |
+| Arquivos anteriores | 67 | Regressão completa adaptada ao setup obrigatório (o primeiro administrador é criado via API de setup em cada banco temporário; nenhuma autorização de produção foi relaxada); expectativas de schema atualizadas para 4/32 tabelas e contagem de usuários ajustada para excluir a conta administrativa de teste quando aplicável |
+
+### 9.2 Navegadores reais
+
+- `validacao/social_0_7.py` — **Chrome: aprovado; Edge: aprovado**. Contextos de navegador independentes com sessões reais; cobre setup inicial pela interface, acesso/negativa ao painel, cadastro/login de duas contas, amigos/busca/solicitação/aceite, presença online/offline sem recarregar, DMs em tempo real, curtidas/comentários com payload XSS (sem execução), Destaques da Semana na home, denúncia de comentário, painel administrativo (remover comentário, auditoria, suspender/reativar usuário, promover/remover moderador), mensagem automática do SISTEMA visível na conversa, privacidade refletindo em outro navegador e páginas `/termos/` e `/privacidade/`.
+- `validacao/funcional.py` — **Chrome: aprovado** (fluxo completo anterior + setup administrativo no servidor temporário): cadastro/login, Canvas/balde/desfazer/refazer, PNG/JPEG, dois navegadores, partida, reconexão, chat, pontos, perfil, salas, denúncia, moderação, revisão de desenhos, recuperação oculta sem e-mail, logout e sincronização entre abas.
+- `validacao/compatibilidade.py` — **Chrome e Edge: aprovado**, incluindo teclado, modais, validação, XSS, falha do ranking, aviso legal, ausência de propagandas/links antigos e modo `GARTIC_EMAIL=YES`.
+- Todos os scripts de navegador usam servidor/banco/caixa/porta temporários e criam o primeiro administrador via API/HTTP de setup.
+
+### 9.3 Persistência, integridade e preservação
+
+- Upgrade de banco v3 com dados legados (amizade aceita, desenho, publicação, comentário) para v4 preservou as linhas, preencheu `user_privacy`, criou as novas tabelas e passou em `PRAGMA foreign_key_check`/`integrity_check`.
+- Reinício com o mesmo arquivo SQLite preservou DMs, amizades, sanções, auditoria e dados de partida/ranking.
+- Testes concorrentes confirmaram uma única conta administrativa no setup e uma única solicitação pendente em pedidos simultâneos; curtidas concorrentes não inflaram contagem.
+- `Web archive`: 148 arquivos, 26.215.634 bytes, hash agregado SHA-256 `da06b12179b6b21718c35c0164f37b78b4afc3b015e9dee7044f6b3cc9124c04`, inalterado.
+- Banco principal não contaminado; a migração 005 (conta reservada SISTEMA) será aplicada com backup automático no próximo reinício do servidor local (o banco estava em schema 4).
+
+### 9.4 Problemas encontrados/corrigidos e limites
+
+- Corrigidos: redirecionamento `HTTPFound` no middleware de erros; `users.createdAt` nas consultas administrativas (usar `principals.createdAt`); formulário de DM em conversa vazia; handler `run(...)()` em amigos; contagem de comentários nos Destaques; ajuste de limites de comentários/DM/curtidas para compatibilidade com paginação legítima; expectativas de schema/contagens adaptadas à conta reservada SISTEMA.
+- Limitações registradas no relatório 0.7: DMs sem E2E, presença dependente de WebSocket ativo, sem exclusão automática de conta/DMs, limites locais ao processo, sem Web Push, multiple-instance não suportado, Firefox/Safari não testados, produção atrás de proxy TLS não validada nesta etapa.

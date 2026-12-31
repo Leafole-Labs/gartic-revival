@@ -11,6 +11,11 @@ from revival.config import Settings
 from revival.services import SERVICES
 
 
+try:
+    from tests.support import bootstrap_admin
+except ImportError:
+    from support import bootstrap_admin
+
 class FuzzStage7(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -22,6 +27,7 @@ class FuzzStage7(unittest.IsolatedAsyncioTestCase):
         self.server = TestServer(self.app)
         await self.server.start_server()
         self.addAsyncCleanup(self.server.close)
+        await bootstrap_admin(self.server, self.settings)
         self.client = ClientSession(base_url=self.server.make_url("/"), cookie_jar=CookieJar(unsafe=True))
         self.addAsyncCleanup(self.client.close)
         response = await self.client.get("/api/v1/session")

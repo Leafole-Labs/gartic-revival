@@ -64,13 +64,18 @@ async def socket(request):
         await ws.close(code=1008)
         return ws
 
+    social = "room" not in hello
+    was_online = await services.is_online(session.principal)
     services.clients[session.id].add(ws)
+    if social:
+        services.social_clients[session.id].add(ws)
     pong = asyncio.Event()
     watcher = asyncio.create_task(monitor(ws, services.sessions, session, pong))
     recent = deque()
     errors = 0
     match = None
     receipts = {}
+    announced = False
     try:
         if "room" in hello:
             code = hello["room"]
@@ -84,6 +89,9 @@ async def socket(request):
                 await ws.close(code=1008)
                 return ws
         await ws.send_json({"v": 1, "type": "ready", "client": secrets.token_hex(16)})
+        if not was_online:
+            announced = True
+            await services.notify_presence(session.principal)
         async for msg in ws:
             if msg.type == WSMsgType.PONG:
                 pong.set()
@@ -131,8 +139,19 @@ async def socket(request):
         sockets.discard(ws)
         if not sockets:
             del services.clients[session.id]
+        if social:
+            socials = services.social_clients[session.id]
+            socials.discard(ws)
+            if not socials:
+                del services.social_clients[session.id]
         watcher.cancel()
         with suppress(asyncio.CancelledError, ConnectionError):
             await watcher
         await ws.close()
+        if was_online or announced:
+            try:
+                if not await services.is_online(session.principal):
+                    await services.notify_presence(session.principal)
+            except Exception:
+                pass
     return ws

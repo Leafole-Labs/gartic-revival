@@ -9,6 +9,13 @@ routes = web.RouteTableDef()
 
 
 @routes.get("/")
+async def home_page(request):
+    service = request.app[SERVICES]
+    if not await service.has_admin():
+        return web.FileResponse(STATIC / "setup.html")
+    return web.FileResponse(STATIC / "index.html")
+
+
 @routes.get("/sala/{code}")
 @routes.get("/jogar/{code}")
 @routes.get("/perfil/{login}")
@@ -17,12 +24,51 @@ routes = web.RouteTableDef()
 @routes.get("/mural-jogo/")
 @routes.get("/rank/dia/")
 @routes.get("/moderacao/")
+@routes.get("/amigos/")
+@routes.get("/mensagens/")
+@routes.get("/configuracoes/")
 @routes.get("/sobre/")
 @routes.get("/cadastro/")
 @routes.get("/contato/")
 @routes.get("/destaques/")
 async def index(request):
+    service = request.app[SERVICES]
+    if not await service.has_admin():
+        raise web.HTTPFound("/")
     return web.FileResponse(STATIC / "index.html")
+
+
+@routes.get("/admin/")
+async def admin_page(request):
+    service = request.app[SERVICES]
+    if not await service.has_admin():
+        raise web.HTTPFound("/")
+    current = await service.sessions.lookup(request.cookies.get("sid"), touch=False)
+    allowed = False
+    if current:
+        rows = await service.db.query("""SELECT 1 FROM users WHERE id=? AND role='moderator'
+            AND status='active'""", (current.principal,))
+        allowed = bool(rows)
+    if not allowed:
+        return web.Response(status=403, content_type="text/html", text="""<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acesso negado - Re:Art</title><link rel="stylesheet" href="/static/css/portal.css">
+<link rel="stylesheet" href="/static/css/blocks.css"></head><body class="internal">
+<header><div class="blue"><div class="wrap"><span></span><nav aria-label="Principal"><a href="/">Home</a></nav></div></div></header>
+<main class="wrap"><article><section><div class="bar"><h1>Acesso negado</h1></div>
+<div class="content"><p>Esta área exige uma conta administrativa ativa.</p><p><a href="/">Voltar ao portal</a></p></div></section></article><aside></aside></main>
+<footer><div class="wrap bottom"><span>Esse é um projeto independente e não tem ligação com o Gartic da onrizon.</span></div></footer></body></html>""")
+    return web.FileResponse(STATIC / "index.html")
+
+
+@routes.get("/termos/")
+async def terms_page(request):
+    return web.FileResponse(STATIC / "terms.html")
+
+
+@routes.get("/privacidade/")
+async def privacy_page(request):
+    return web.FileResponse(STATIC / "privacy.html")
 
 
 @routes.get("/diagnostico/")
@@ -60,9 +106,9 @@ async def session(request):
     return session_response(service, current)
 
 
-def session_response(service, current):
+def session_response(service, current, extra=None):
     response = web.json_response({"csrf": current.csrf, "expiresAt": current.expires,
-                                  "email": service.settings.email_enabled})
+                                  "email": service.settings.email_enabled, **(extra or {})})
     for name, value in (("sid", current.secret), ("csrf", current.csrf)):
         response.set_cookie(name, value, httponly=name == "sid", secure=service.settings.production,
                             samesite="Lax", path="/", max_age=max(1, (current.expires-now())//1000))

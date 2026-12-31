@@ -16,6 +16,11 @@ from revival.database import connect
 from revival.services import SERVICES
 
 
+try:
+    from tests.support import bootstrap_admin
+except ImportError:
+    from support import bootstrap_admin
+
 class ConcurrencyStage7(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -27,6 +32,7 @@ class ConcurrencyStage7(unittest.IsolatedAsyncioTestCase):
         self.server = TestServer(self.app)
         await self.server.start_server()
         self.addAsyncCleanup(self.server.close)
+        await bootstrap_admin(self.server, self.settings)
 
     async def client(self):
         client = ClientSession(base_url=self.server.make_url("/"), cookie_jar=CookieJar(unsafe=True))

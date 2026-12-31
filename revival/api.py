@@ -53,6 +53,8 @@ def endpoint(method, path, access=None):
             c.request = request
             try:
                 limit(c.s, ("http", c.ip), 600, 60)
+                if path not in ("/setup", "/availability"):
+                    await c.s.require_setup()
                 csrf = request.headers.get("X-CSRF", "") if method != "GET" else None
                 c.session = await c.s.sessions.lookup(request.cookies.get("sid"), csrf,
                                                        touch=method!="GET")

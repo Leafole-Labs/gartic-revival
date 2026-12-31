@@ -15,6 +15,11 @@ from revival.config import Settings
 from revival.services import SERVICES
 
 
+try:
+    from tests.support import bootstrap_admin
+except ImportError:
+    from support import bootstrap_admin
+
 class Features(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -26,6 +31,7 @@ class Features(unittest.IsolatedAsyncioTestCase):
         self.server = TestServer(self.app)
         await self.server.start_server()
         self.addAsyncCleanup(self.server.close)
+        await bootstrap_admin(self.server, self.settings)
         self.clients = []
 
     async def client(self):

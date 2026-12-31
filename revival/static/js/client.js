@@ -1,4 +1,4 @@
-import {$} from './layout.js'
+import {$, updateBadges} from './layout.js'
 
 let csrf
 const sessions = 'BroadcastChannel' in window ? new BroadcastChannel('revival-session') : null
@@ -54,9 +54,53 @@ export async function init() {
   const session = await api('session')
   emailEnabled=!!session.email
   ;[me,{categories}] = await Promise.all([api('me'),api('categories')])
+  updateBadges(me)
   window.addEventListener('pageshow',e=>{if(e.persisted)checkSession()})
   document.addEventListener('visibilitychange',checkSession)
   if(me.role)setInterval(checkSession,30000)
+}
+export async function refreshCounts(){
+  if(!me?.role)return
+  try{ updateBadges(await api('social/counts')) }catch(error){ if(error.status!==401) console.debug(error) }
+}
+export function connectSocial(handler){
+  if(!me?.role)return ()=>{}
+  let ws, retry=500, stopped=false, ping
+  function open(){
+    if(stopped)return
+    ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/ws/v1')
+    ws.onopen=()=>ws.send(JSON.stringify({v:1,type:'sync',csrf}))
+    ws.onmessage=({data})=>{
+      let event
+      try{ event=JSON.parse(data) }catch{ return }
+      if(event.type==='ready'){
+        retry=500
+        clearInterval(ping)
+        ping=setInterval(()=>{ if(ws.readyState===1) ws.send(JSON.stringify({v:1,type:'ping'})) },20000)
+      }else if(event.type==='social'){
+        refreshCounts()
+        try{ handler?.(event) }catch(error){ console.debug(error) }
+      }
+    }
+    ws.onclose=event=>{
+      clearInterval(ping)
+      if(event.code===1008 && !stopped){ location.reload(); return }
+      if(!stopped){ setTimeout(open,retry); retry=Math.min(retry*2,10000) }
+    }
+    ws.onerror=()=>{ try{ ws.close() }catch{} }
+  }
+  open()
+  return ()=>{ stopped=true; clearInterval(ping); try{ ws?.close() }catch{} }
+}
+export async function followFriend(userId, room){
+  let password
+  if(room?.private || room?.protected){
+    password=prompt('Esta sala é privada ou protegida por senha. Informe a senha para entrar:')
+    if(password===null)return
+  }
+  const result=await api('friends/'+userId+'/follow',password===undefined?{}:{password})
+  await api('rooms/'+encodeURIComponent(result.publicKey)+'/join',password===undefined?{}:{password})
+  location.href='/jogar/'+encodeURIComponent(result.publicKey)
 }
 export const sync = room => ({type:'sync',room,v:1,csrf})
 export const categoryOptions = () => categories.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')

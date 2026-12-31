@@ -1,6 +1,7 @@
 import json
 import secrets
 
+from . import system
 from .api import endpoint, integer, limit, nick, require, text
 from .engine import Match, Player
 from .auth import digest
@@ -109,6 +110,7 @@ async def join(c, d, code):
         require(await c.s.passwords.verify(hashed["passwordHash"],text(d.get("password"),128)),
                 "Senha da sala inválida",403)
     login = c.me["nick"] if c.user else nick(d.get('nick'))
+    require(not (not c.user and system.is_reserved_nick(login)), "Este nick é reservado.", 409)
     require(c.user or c.me["kind"] in ("guest","anon"))
     rid = room["id"]
 
@@ -139,6 +141,8 @@ async def join(c, d, code):
                 member = await c.db.write(admit)
                 match.players[c.uid] = Player(c.uid,member,login,c.user,match.clock()+10,digest(c.session.secret))
                 c.s.games[code] = match
+    if c.user:
+        await c.s.notify_presence(c.uid)
     return {"publicKey":code}
 
 

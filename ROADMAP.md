@@ -1,6 +1,6 @@
 # Plano de entrega e critérios de conclusão
 
-Etapas 1 a 8 aprovadas/concluídas. **Ajustes posteriores autorizados:** cadastro ativo imediatamente sem confirmação de e-mail (contas pendentes legadas ativadas no primeiro login), remoção das propagandas externas (banner StopotS, imagem Gartic Phone, “Notícias do acervo”, “Jogue também”, popup/`gartic.io`) e do copyright `Gartic.com.br`, aviso legal no rodapé, leitura automática de `.env` e recuperação de senha por SMTP quando `GARTIC_EMAIL=YES`. Suíte atual: **67 testes**. Estado consolidado em [STATUS_FINAL.md](STATUS_FINAL.md). Sem deploy público, publicação ou divulgação.
+Etapas 1 a 8 e o ciclo 0.7 (recursos sociais, privacidade, legal e administração) aprovados/concluídos. **Ajustes posteriores autorizados:** cadastro ativo imediatamente sem confirmação de e-mail (contas pendentes legadas ativadas no primeiro login), remoção das propagandas externas (banner StopotS, imagem Gartic Phone, “Notícias do acervo”, “Jogue também”, popup/`gartic.io`) e do copyright `Gartic.com.br`, aviso legal no rodapé, leitura automática de `.env` e recuperação de senha por SMTP quando `GARTIC_EMAIL=YES`. Suíte atual: **81 testes**. Estado consolidado em [STATUS_FINAL.md](STATUS_FINAL.md). Sem deploy público, publicação ou divulgação.
 
 Ajustes pós-Etapa 8 • Cadastro sem verificação de e-mail (teste dedicado e contas legadas `pending` ativadas no login); propagandas externas removidas; rodapé com “Esse é um projeto independente e não tem ligação com o Gartic da onrizon.” e sem copyright `Gartic.com.br`; `.env` opcional na raiz lido automaticamente com prioridade do ambiente; `GARTIC_EMAIL=YES` lê `GARTIC_EMAIL_SMTP_SERVER/PORT/LOGIN/PASSWORD`, envia o link de recuperação por SMTP (STARTTLS ou SSL na porta 465) e altera o texto de Privacidade para informar caixa de entrada/spam do e-mail cadastrado; padrão local preservado. Validação em Chrome/Edge (fluxo funcional, 30 layouts, compatibilidade/XSS/falha do ranking, privacidade no modo e-mail), **67 testes aprovados** em 121,588 s e instalação limpa temporária com 67 testes em 147,688 s e leitura real de `.env`. Escuta padrão `REVIVAL_HOST=0.0.0.0` com validação same-origin por Host/`REVIVAL_ORIGIN` (e opção `127.0.0.1` restrita).
 
@@ -56,3 +56,18 @@ Verificação da fundação em Python 3.12.10 e SQLite 3.49.1 com 18 testes apro
 - SQLite tem escritor único. Testar contenção e priorizar fechamento de turno. Uma queda perde operações voláteis. A interrupção explícita evita publicar resultados parciais.
 - Compartilhamento externo exige revisão de privacidade, retenção, moderação, entrega de e-mails e proteção de rede. A caixa local atende demonstração no mesmo computador.
 - Registrar por caso ambiente, preparação, esperado, observado, evidência, responsável e data. Usar resultados aprovado, falhou, bloqueado ou não executado. Uma especificação aprovada não comprova execução.
+
+## Ciclo 0.7 — recursos sociais, privacidade e administração (concluído)
+
+O ciclo 0.7 foi implementado de forma incremental, sem reconstruir o portal nem alterar o acervo. Entregas e critérios atendidos:
+
+- **Setup inicial:** `/` sem administrador mostra a configuração inicial; criação simultânea da primeira conta administrativa resulta em um único vencedor e respostas 409; depois do setup o portal normal abre e o setup não reabre. APIs do portal ficam bloqueadas antes do setup.
+- **Social:** amizades (solicitação, aceite, recusa persistida, cancelamento, remoção), busca de usuários, bloqueios e presença por WebSocket real; seguir/entrar na sala com senha, capacidade, privacidade e bloqueios; eventos em tempo real sem recarregar.
+- **Galeria:** curtidas/estrelas idempotentes, comentários com paginação/limites/XSS/moderação/denúncia, Destaques da Semana com dados reais e fórmula transparente; bloqueios respeitados.
+- **Mensagens privadas:** persistência SQLite, conversas individuais, lista, não lidas, paginação, tempo real, privacidade, isolamento e limites.
+- **Privacidade e legal:** seis controles independentes de bloqueio; páginas reais `/termos/` e `/privacidade/` no rodapé; denúncias com evidência privada e preservação de evidências.
+- **Administração:** `/admin/` e APIs protegidos no servidor; CSRF/Origin/limites; dashboard; usuários/sanções/reativação/histórico; promoção de outro usuário ativo a moderador e remoção de administração (com justificativa, auditoria e sem autodemissão); moderação de posts/comentários; evidência de DM apenas por caso com auditoria; trilha `admin_audit`; sem listagem indiscriminada de DMs.
+- **Banco:** migrações `004.sql` (schema social/privacidade/administração) e `005.sql` (conta reservada `SISTEMA`), schema 5, 32 tabelas; upgrades preservando dados; backup automático; reversão por backup para a reconstrução de `friendships` e remoção manual das tabelas aditivas.
+- **Validação:** 81 testes `unittest` com `-W error`; `validacao/social_0_7.py` em Chrome e Edge (incluindo promoção/remoção de moderador e mensagem do SISTEMA após decisão de denúncia); regressão de `funcional.py` e `compatibilidade.py` (inclusive SMTP) em Chrome/Edge; integridade e persistência verificadas em bancos temporários.
+
+Relatório detalhado: [RELATORIO_0_7.md](RELATORIO_0_7.md).

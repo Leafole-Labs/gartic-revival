@@ -1,4 +1,4 @@
-# Re:Art 0.6.0
+# Re:Art 0.7.0
 
 > Portal local de desenho e adivinhação inspirado no Gartic, implementado como monólito Python/SQLite com frontend HTML/CSS/JavaScript sem build. É um projeto independente e não tem ligação com o Gartic da onrizon. Repositório: https://github.com/Leafole-Labs/gartic-revival
 
@@ -6,7 +6,7 @@
 
 - Linguagem/backend: Python 3.12+, aiohttp 3.14.5, SQLite (WAL, chaves estrangeiras, escritor serial), argon2-cffi 25.1.0, Pillow 13.0.0.
 - Frontend: HTML, CSS e módulos JavaScript nativos (`revival/static/`), Canvas 2D, Pointer Events, Fetch e WebSocket. Sem framework, CDN ou build.
-- Banco: SQLite obrigatório em `data/revival.sqlite3` por padrão; schema atual 3, 26 tabelas, 809 termos (808 ativos) em 26 temas. Migrações em `revival/migrations/001.sql`, `001.txt`, `002.sql` e `003.sql` (003 ajusta o tema Minecraft: desativa só `mesa` e adiciona os termos pedidos ausentes).
+- Banco: SQLite obrigatório em `data/revival.sqlite3` por padrão; schema atual 5, 32 tabelas, 809 termos (808 ativos) em 26 temas. Migrações em `revival/migrations/001.sql`, `001.txt`, `002.sql`, `003.sql` (003 ajusta o tema Minecraft), `004.sql` (amizades/declined, bloqueios, curtidas, comentários/DMs, privacidade, auditoria e evidências) e `005.sql` (conta reservada SISTEMA).
 - Sem serviço externo obrigatório. SMTP é opcional para recuperação de senha; o padrão é caixa local de arquivos.
 - Dados locais/ignorados pelo Git: `.venv/`, `data/`, `Web archive/`, `.env`, `__pycache__/`, arquivos `.sqlite*`/`.db*`/`.lock`.
 
@@ -16,7 +16,7 @@
 .
 ├── llms.txt                      # este guia para LLMs
 ├── README.md                     # instalação, operação e contratos preservados
-├── STATUS_FINAL.md               # estado consolidado da versão 0.6.0
+├── STATUS_FINAL.md               # estado consolidado da versão 0.7.0
 ├── ROADMAP.md                    # etapas, critérios e matriz P01–P14
 ├── FUNCIONALIDADES.md            # contrato funcional/API/WebSocket vigente
 ├── INTEGRACAO.md                 # relatório da Etapa 6
@@ -35,7 +35,7 @@
 ├── run.sh                        # atalho Linux/macOS equivalente (exec)
 ├── run.command                   # atalho macOS para duplo clique (chama run.sh)
 ├── revival/                      # aplicação
-│   ├── __init__.py               # VERSION = "0.6.0"
+│   ├── __init__.py               # VERSION = "0.7.0"
 │   ├── __main__.py               # CLI: servidor, backup, restore, moderator
 │   ├── app.py                    # criação do app, middleware, ciclo de vida
 │   ├── services.py               # serviços compartilhados, desconexão e limpeza
@@ -74,7 +74,7 @@
 │       ├── js/game.js            # WebSocket da partida, chat, placar, reconexão
 │       ├── js/gallery.js         # murais, meus desenhos, ranking, busca
 │       └── img/                  # logoHome2x.png, logoGtc10.png, icon_foto_fechar.png
-├── tests/                        # 67 testes unittest (temporários, sem banco principal)
+├── tests/                        # 81 testes unittest (temporários, sem banco principal), incluindo test_social_stage9.py, test_admin_stage9.py e test_system_messages.py
 │   ├── test_database.py          # schema, migração, rollback, trava, backup
 │   ├── test_server.py            # rotas, erros, cookies, WS, limites, layout
 │   ├── test_features.py          # conta, salas, mural, partida, paginação
@@ -156,7 +156,7 @@ Portal: `http://127.0.0.1:8080/`; diagnóstico: `http://127.0.0.1:8080/diagnosti
 ## Testes e validação
 
 ```powershell
-.\.venv\Scripts\python.exe -W error -m unittest discover -s tests -v   # 67 testes
+.\.venv\Scripts\python.exe -W error -m unittest discover -s tests -v   # 81 testes
 python validacao/funcional.py           # REVIVAL_BROWSER=chrome|msedge
 python validacao/navegador.py           # servidor em execução; 30 layouts
 python validacao/compatibilidade.py     # teclado/modal/XSS/ranking/privacidade/e-mail
@@ -164,7 +164,7 @@ python validacao/compatibilidade.py     # teclado/modal/XSS/ranking/privacidade/
 .\.venv\Scripts\python.exe validacao\p14.py
 ```
 
-- Estado final: 67 testes aprovados com `-W error`; Chrome 159 e Edge 159 aprovados em fluxo funcional, 30 layouts e compatibilidade; Firefox/Safari não testados.
+- Estado final 0.7.0: 81 testes aprovados com `-W error`; Chrome e Edge aprovados em `funcional.py`, `compatibilidade.py` e `social_0_7.py` (setup, social, DMs, galeria, admin, privacidade e legal); Firefox/Safari n?o testados.
 - P14 contínuo de 15 min aprovado: 10 salas × 8 participantes, 585 rodadas, 70 partidas concluídas, eco p95 8,54 ms, fase p95 245,63 ms, 0 créditos duplicados, 0 divergências em 120 ressincronizações, CPU média 3,82% de um núcleo, RSS 57,9→62,8 MiB, handles 378→364, SQLite íntegro. Evidência em `validacao/resultados_p14.json`.
 - Limitações conhecidas: sem retomada de turno após queda completa do processo (partidas abertas viram `interrupted`); sala em `saving` com disco indisponível fica pausada com retry de 5 s; bloqueio de convidado contornável por nova sessão anônima; SMTP real depende do provedor; sem múltiplas instâncias; itens fora do escopo incluem amizades, recados, comentários, claim/suspensão temporária, idempotência HTTP geral e páginas editoriais dedicadas.
 
@@ -174,3 +174,19 @@ python validacao/compatibilidade.py     # teclado/modal/XSS/ranking/privacidade/
 - Manter SQLite como banco obrigatório, arquitetura monolítica e ausência de dependências obrigatórias externas.
 - Não inserir dados fictícios no banco principal; não commitar `.env`, `data/` nem `.venv/`.
 - Documentação vigente: `README.md`, `STATUS_FINAL.md`, `FUNCIONALIDADES.md`; relatórios históricos: `INTEGRACAO.md`, `validacao/TESTES_COMPLETOS.md`, `validacao/INTERFACE.md`.
+
+## Atualização 0.7 — recursos sociais, privacidade e administração
+
+- **Arquivos novos:** `revival/social.py` (amizades, presença, bloqueios, privacidade, DMs), `revival/admin.py` (setup, dashboard, usuários, sanções, relatórios, evidência auditada, auditoria), `revival/system.py` (conta reservada SISTEMA e DMs automáticas), `revival/migrations/004.sql`, `revival/migrations/005.sql`, `revival/static/setup.html`, `terms.html`, `privacy.html`, `js/setup.js`, `js/social.js`, `js/admin.js`, `css/legal.css`, `validacao/apoio.py`, `validacao/social_0_7.py`, `tests/support.py`, `tests/test_social_stage9.py`, `tests/test_admin_stage9.py`, `RELATORIO_0_7.md`.
+- **Setup inicial:** enquanto não existe `users.role='moderator'`, `/` serve `setup.html`, páginas normais redirecionam para `/` e APIs do portal retornam 503 (exceto `/session`, `/setup`, `/availability`, `/health`, `/api/v1/diagnostics`, `/termos/` e `/privacidade/`). `GET/POST /api/v1/setup` expõe estado e cria só a primeira administração com Argon2id/validação/transação atômica; após existir moderador, POST retorna 409 e não reabre. O CLI `python -m revival moderator Nick` continua existindo para promoção local; não há senha padrão.
+- **Páginas novas:** `/amigos/`, `/mensagens/`, `/configuracoes/`, `/admin/` (protegido no servidor: 403 para não administrador; redireciona para `/` sem admin), `/termos/`, `/privacidade/`.
+- **Social:** amigos (solicitar por id/nick, aceitar, recusar persistindo `declined`, cancelar, remover), busca em `/friends/search?q=`, bloqueios simétricos (`/blocks`), presença online calculada por conexões WebSocket reais de sessões válidas. Sidebar e perfis exibem área de amigos; lista atualiza em tempo real via evento WS `social`. `POST /friends/{uid}/follow` valida amizade, bloqueio, privacidade showOnline/showRoom, sala ativa, capacidade, banimento de sala, sala anterior e senha; retorna `publicKey` para `rooms/{code}/join`. Sala privada nunca aparece com código/nome para amigos; objeto `{private:true}`.
+- **Privacidade:** `GET/PATCH /api/v1/privacy`, `GET /api/v1/privacy/options`; padrões `showOnline=true`, `showRoom=true`, `friendRequests='everyone'`, `directMessages='everyone'`, `showActivity=true`, `showPosts=true`. `friendRequests`: everyone/friendsOfFriends/nobody; `directMessages`: everyone/friends/nobody. Perfil respeita privacidade/bloqueio e devolve relationship/online/room/postsVisible.
+- **Galeria:** `GET /api/v1/posts` inclui likes/stars/liked/comments; `POST/DELETE /api/v1/posts/{id}/like` idempotente (PK única, contagem real); `GET/POST /api/v1/posts/{id}/comments`, `DELETE /api/v1/comments/{id}` (ou `/posts/{post}/comments/{id}`) com 500 caracteres, 30/min, paginação 20, XSS escapado no DOM e moderação; `GET /api/v1/highlights` últimos 7 dias, curtidas únicas de outras contas, score `valid_likes*100 + recent_likes*10` (48h), estado vazio real.
+- **Mensagens privadas:** `GET /api/v1/messages` (conversas/paginadas, unread), `GET /api/v1/messages/{uid}?page=` (20 por página, marca leitura, canSend/razão, isolamento), `POST /api/v1/messages/{uid} {body}` (1–1000, 40/10 s, bloqueio/privacidade/destinatário ativo), notificação WS apenas ao destinatário; `GET /api/v1/social/counts`. Sem E2E, grupos ou anexos.
+- **Denúncias:** `POST /api/v1/cases` aceita report de `targetUser`/`user`, `post`, `room`, `message`, `comment` e `directMessage`; comentário/DM geram snapshot em `report_evidence`; DM registra o outro participante como targetUser e nunca expõe o texto na fila. `/admin/reports/{id}/evidence` só para moderação, com auditoria `view_evidence`.
+- **Administração:** `GET /admin/overview` (totalUsers, activeUsers, onlineUsers, activeRooms não arquivadas, occupiedRooms, runningGames, pendingReports, pendingComments, recentActivity, recentCases); `GET /admin/users?q=&page=`, `/admin/users/{id}`, `/admin/users/{id}/history`; `POST /admin/users/{id}/suspend|reactivate|disable` (motivo obrigatório, dias 1–365, só role user, sem autosanção/moderador); `GET /admin/reports?state=&page=`, `/admin/reports/{id}`, `POST /admin/reports/{id}/resolve` (hide_post/restore_post/remove_comment/restore_comment/suspend_user/reactivate_user/resolve/reject com justificativa); `GET /admin/audit?page=`. Todas exigem sessão ativa, `role='moderator'`, CSRF/Origin em escritas e limites; ações e acessos a evidência ficam em `admin_audit`.
+- **Banco 0.7:** `friendships` reconstruída (state pending/accepted/declined), novas tabelas `blocks`, `post_likes`, `direct_messages`, `user_privacy`, `admin_audit`, `report_evidence`; backfill de privacidade; backup automático antes da migração. Upgrade 003→004 preservando dados foi testado. Reversão exata de `friendships` exige backup/restauração; tabelas aditivas podem ser removidas manualmente.
+- **Testes/validação:** 81 testes `unittest` com `-W error`; `validacao/social_0_7.py` aprovado em Chrome e Edge (setup UI, admin, amigos/presença, DMs, curtidas/comentários XSS, destaques, denúncia/moderação/sanção, privacidade, legal); `funcional.py` (Chrome) e `compatibilidade.py` (Chrome/Edge e SMTP) reaprovados. Scripts temporários criam o administrador inicial no banco de teste.
+- **SISTEMA (migração 005):** conta reservada `SISTEMA` (nickKey `sistema`, role user, e-mail `sistema@revival.invalid`, hash inutilizável, privacidade nobody/offline) criada na 005. Bloqueada em cadastro/disponibilidade, login, reset de senha, convidado em sala, amizade, bloqueio, promoção/remoção/sanção administrativa; oculta em buscas, lista admin e estatísticas; perfil indica relação `system`. Toda decisão de caso `kind='report'` (admin resolve e fluxo legado, incluindo reject/resolve/hide_post/restore_post/remove_comment/restore_comment/suspend_user/reactivate_user e aliases) envia DM persistente do `SISTEMA` ao autor com protocolo, resultado e justificativa, notificada em tempo real via WebSocket social; respostas à conta são bloqueadas (`directMessages=nobody`). Contato/sugestão/disputa não geram mensagem. Tabela `direct_messages` já existe; 005 só insere dados; schema passa a 5.
+- **Limitações 0.7:** presença depende de WS ativo; DMs sem E2E e operador com acesso ao SQLite/backups pode ler dados; sem exclusão automática de conta/DMs; limites/notificações locais ao processo; sem Web Push/grupos/anexos; Firefox/Safari não testados; produção TLS/proxy não validada; banco principal estava schema 4 na última leitura (duas contas moderadoras) e receberá 005 com backup no próximo reinício.

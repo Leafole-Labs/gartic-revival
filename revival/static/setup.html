@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Configuração inicial - Re:Art</title>
+  <link rel="icon" type="image/png" href="/static/img/favicon.png">
+  <link rel="stylesheet" href="/static/css/portal.css">
+  <link rel="stylesheet" href="/static/css/blocks.css">
+  <script type="module" src="/static/js/setup.js"></script>
+</head>
+<body class="internal setup-page">
+  <header><div class="mast"><div class="wrap"><a class="logo" href="/"><img src="/static/img/logoHome2x.png" width="228" height="82" alt="Re:Art"></a></div></div></header>
+  <main class="wrap"><article>
+    <section><div class="bar"><h1>Configuração inicial</h1></div>
+    <div class="content">
+      <div class="intro">Esta instalação ainda não possui uma conta administrativa. Crie abaixo a primeira conta de administração do Re:Art.
+        Essa tela existe somente até a primeira conta administrativa ser criada; não há senha padrão.</div>
+      <form class="fields setup-form" id="setupForm" autocomplete="off">
+        <label>Nome*<input name="name" required maxlength="40" pattern=".*\S.*"></label>
+        <label>Login (Nick)*<input name="nick" required pattern="[A-Za-z0-9_]{3,18}" maxlength="18" title="3 a 18 letras, números ou sublinhados"></label>
+        <label>E-mail*<input name="email" required type="email" maxlength="50"></label>
+        <label>Confirme o e-mail*<input name="confirmEmail" required type="email" maxlength="50"></label>
+        <label>Senha*<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="12 a 128 caracteres"></label>
+        <label>Confirme a senha*<input name="confirmPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
+        <label class="accept"><input name="accepted" type="checkbox" required> Li e aceito os <a href="/termos/" target="_blank" rel="noopener">Termos de Serviço</a> e a <a href="/privacidade/" target="_blank" rel="noopener">Política de Privacidade</a>.</label>
+        <button class="orange" type="submit">Criar administração</button>
+        <p class="form-error" id="setupError" role="alert"></p>
+      </form>
+      <small>A senha é armazenada somente como hash Argon2id. Nenhuma credencial conhecida é criada automaticamente.</small>
+    </div></section>
+  </article><aside></aside></main>
+  <footer><div class="wrap bottom"><span>Esse é um projeto independente e não tem ligação com o Gartic da onrizon.</span></div></footer>
+</body>
+</html>

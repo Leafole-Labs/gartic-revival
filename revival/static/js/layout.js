@@ -38,6 +38,8 @@ export function shell() {
         <a href="/cadastro/">Cadastro</a>
         ${menu('Jogo', ['Aprenda','Regras','Criar Sala','Rank do Dia (Pontos)'].map(later).join(''))}
         ${menu('Desenhos', later('Criar Novo') + '<a href="/meus-desenhos/">Meus desenhos</a><a href="/mural-jogo/">Mural do Jogo</a><a href="/destaques/">Destaques do Dia</a>')}
+        <a href="/amigos/">Amigos <span id="friendBadge" class="nav-badge" hidden></span></a>
+        <a href="/mensagens/">Mensagens <span id="msgBadge" class="nav-badge" hidden></span></a>
         <a href="/contato/">Contato</a>
         ${menu('Ajude', ['Sugerir Palavras','Reclamar Palavras','Denunciar'].map(later).join(''))}
         <a href="/sobre/">Sobre</a>
@@ -51,6 +53,17 @@ export function shell() {
   $('footer').innerHTML = `
     <div class="wrap bottom"><span>Esse é um projeto independente e não tem ligação com o Gartic da onrizon.</span>
       <a href="/contato/">Contato</a>${later('Regras')}<button data-privacy>Privacidade</button>
+      <a href="/privacidade/">Política de Privacidade</a><a href="/termos/">Termos de Serviço</a>
       <a href="/diagnostico/">Diagnóstico</a>
     </div>`
+}
+
+export function updateBadges(counts = {}) {
+  for (const [id, value] of [['friendBadge', counts.incomingRequests], ['msgBadge', counts.unreadMessages]]) {
+    const node = document.getElementById(id)
+    if (!node) continue
+    const number = Number(value) || 0
+    node.hidden = number <= 0
+    node.textContent = number > 99 ? '99+' : String(number)
+  }
 }

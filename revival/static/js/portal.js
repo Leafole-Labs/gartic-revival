@@ -1,11 +1,13 @@
 import {home,$,shell,block} from './layout.js'
 import {front,sidebar,play,mural} from './home.js'
 import {pages} from './internal.js'
-import {init,fail,message,param,submit,me,emailEnabled} from './client.js'
+import {init,fail,message,param,submit,me,emailEnabled,connectSocial} from './client.js'
 import {account,tokenFlow,profile,report,moderation,recover} from './identity.js'
-import {gallery,ranking,mine,search} from './gallery.js'
+import {gallery,ranking,mine,search,highlights} from './gallery.js'
 import {practice} from './paint.js'
 import {configure,lobby} from './lobby.js'
+import {friendsPage,friendsSummary,privacyPage,messagesPage} from './social.js'
+import {adminPage} from './admin.js'
 
 const path=location.pathname
 pages['/praticar/']=block('Praticar','<div id="studio"></div>')
@@ -13,19 +15,24 @@ pages['/mural-jogo/']=mural(true,true)
 pages['/meus-desenhos/']=block('Meus desenhos','<div id="mine"></div>')
 pages['/rank/dia/']=block('Ranking','<div class="ranking"></div>')
 pages['/moderacao/']=block('Moderação','<div id="cases"></div>')
+pages['/amigos/']=block('Amigos','<div id="friends"></div>')
+pages['/mensagens/']=block('Mensagens','<div id="messages"></div>')
+pages['/configuracoes/']=block('Privacidade e segurança','<div id="privacySettings"></div>')
+pages['/admin/']=block('Painel administrativo','<div id="admin"></div>')
 try { await init() } catch(error) {
   $('article').textContent='Não foi possível abrir o portal. Recarregue a página.'
   throw error
 }
 shell()
 document.body.classList.toggle('drawing-page',path.startsWith('/jogar/')||path==='/praticar/')
-if((path==='/moderacao/'&&me.role!=='moderator') || (path==='/meus-desenhos/'&&!me.role)){
-  pages[path]=block('Acesso restrito',me.role?'Esta página exige permissão de moderação.':'Entre com uma conta confirmada para continuar.')
+if((path==='/moderacao/'&&me.role!=='moderator') || (path==='/admin/'&&me.role!=='moderator') ||
+   (['/meus-desenhos/','/amigos/','/mensagens/','/configuracoes/'].includes(path)&&!me.role)){
+  pages[path]=block('Acesso restrito', me.role?'Esta página exige permissão de moderação.':'Entre com uma conta confirmada para continuar.')
 }
 if(path.startsWith('/perfil/'))pages[path]=block('Perfil','Carregando perfil…')
 $('article').innerHTML=home?front:(pages[path]||block('Jogar','<a href="/">Lista de salas</a>'))
 $('aside').innerHTML=home?sidebar:play
-document.title=home?'Re:Art • O portal de desenhos online':$('h1').textContent+' - Re:Art'
+document.title=home?'Re:Art — O portal de desenhos online':$('h1').textContent+' - Re:Art'
 const dialog = $('dialog')
 $('#close').onclick = () => dialog.close()
 dialog.onclick = event => {
@@ -60,7 +67,7 @@ document.addEventListener('click', e => {
   const target = e.target.closest('button')
   if (!target) return
   if(target.hasAttribute('data-privacy'))return message('Privacidade',
-    'Este servidor armazena cadastro, desenhos, histórico e mensagens. Não publique dados pessoais.'+
+    'Este servidor armazena cadastro, sessões, desenhos, comentários, curtidas, amizades e mensagens privadas em SQLite. Mensagens privadas não têm criptografia de ponta a ponta. Consulte a Política de Privacidade e os Termos de Serviço no rodapé.'+
     (emailEnabled?' O link de recuperação de senha é enviado para a caixa de entrada (ou spam) do e-mail cadastrado com a conta.':''))
   if(target.dataset.report)return report(target.dataset.report,target.dataset.id)
   const action=target.dataset.later
@@ -75,7 +82,7 @@ document.addEventListener('click', e => {
     case 'Sugerir Palavras':report(null,null,'suggest');break
     case 'Reclamar Palavras':report(null,null,'dispute');break
     case 'Regras':message(action,'Não escreva a resposta no desenho nem combine respostas. Respeite os participantes. Cada acerto vale de 10 a 20 pontos e rende 5 ao desenhista. Apenas partidas padrão com duas contas confirmadas entram no ranking.');break
-    case 'Aprenda':case 'perguntas frequentes':message(action,'Escolha uma sala, entre e marque Pronto. Com dois jogadores prontos começa a partida. Desenhe a palavra em sua vez. Nos outros turnos, use Responder. Para jogar sozinho, escolha Desenhos → Criar Novo.');break
+    case 'Aprenda':case 'perguntas frequentes':message(action,'Escolha uma sala, entre e marque Pronto. Com dois jogadores prontos começa a partida. Desenhe a palavra em sua vez. Nos outros turnos, use Responder. Para jogar sozinho, escolha Desenhos — Criar Novo.');break
     default:message(action,'Use o formulário de contato para falar com a administração local.')
   }
 })
@@ -83,14 +90,21 @@ document.addEventListener('click', e => {
 account()
 tokenFlow()
 window.addEventListener('hashchange',tokenFlow)
+connectSocial(event => window.dispatchEvent(new CustomEvent('social',{detail:event})))
 for(const form of document.querySelectorAll('.search'))submit(form,()=>search(form))
 const jobs=[lobby()]
 if($('.ranking')) jobs.push(ranking($('.ranking'),home))
 for(const g of document.querySelectorAll('[data-kind]')){
   jobs.push(gallery(g,{kind:g.dataset.kind},home?(g.dataset.kind==='game'?12:9):20))
 }
+if($('#highlights'))jobs.push(highlights($('#highlights')))
+if($('#friendsSummary')&&me.role)jobs.push(friendsSummary())
 if($('#studio'))jobs.push(practice(param.get('id')))
 if($('#mine'))jobs.push(mine())
 if($('#cases'))jobs.push(moderation())
+if(path==='/amigos/'&&me.role)jobs.push(friendsPage())
+if(path==='/mensagens/'&&me.role)jobs.push(messagesPage())
+if(path==='/configuracoes/'&&me.role)jobs.push(privacyPage())
+if(path==='/admin/'&&me.role==='moderator')jobs.push(adminPage())
 if(path.startsWith('/perfil/'))jobs.push(profile(path.split('/')[2]))
 await Promise.all(jobs).catch(fail)

@@ -1,7 +1,7 @@
-# Estado final do projeto — Re:Art 0.6.0
+# Estado final do projeto — Re:Art 0.7.0
 
-**Data:** 30/12/2026
-**Situação:** Etapas 1 a 8 concluídas. Versão local estável para avaliação; sem deploy, publicação ou divulgação pública.
+**Data:** 31/12/2026
+**Situação:** Etapas 1 a 8 e o ciclo 0.7 (recursos sociais, privacidade, legal e administração) concluídos e validados localmente. Sem deploy, publicação ou divulgação pública.
 
 Este documento é a referência consolidada do estado entregue. Os registros históricos de cada etapa permanecem em [AUDITORIA.md](AUDITORIA.md), [ESPECIFICACAO.md](ESPECIFICACAO.md), [ARQUITETURA.md](ARQUITETURA.md), [DATABASE.md](DATABASE.md), [GAME_ENGINE.md](GAME_ENGINE.md), [UI_SPEC.md](UI_SPEC.md), [INTEGRACAO.md](INTEGRACAO.md) e [validacao/TESTES_COMPLETOS.md](validacao/TESTES_COMPLETOS.md). O contrato operacional vigente está em [FUNCIONALIDADES.md](FUNCIONALIDADES.md).
 
@@ -25,7 +25,7 @@ Monólito Python 3.12+ com aiohttp, SQLite obrigatório (WAL, `synchronous FULL`
 
 ### 2.1 Suíte automatizada final
 
-**67 testes executados, 67 aprovados, 0 falhas, 0 erros**, com `-W error`, em 121,588 s no projeto principal e 147,688 s na instalação limpa temporária.
+**Hist?rico 0.6.0: 67 testes executados, 67 aprovados, 0 falhas, 0 erros**, com `-W error`, em 121,588 s no projeto principal e 147,688 s na instalação limpa temporária.
 
 |Arquivo|Testes|Escopo|
 |---|---:|---|
@@ -212,3 +212,35 @@ python validacao/compatibilidade.py
 - **Documentação:** consistente com o contrato implementado; documentos históricos preservados com notas de vigência.
 
 **Parecer:** o projeto está **pronto como versão local estável 0.6.0 para avaliação e uso controlado**, com os riscos e limites acima registrados. Não há defeito bloqueante conhecido no escopo implementado. Deploy público, publicação ou divulgação exigem autorização explícita e validação adicional de rede/TLS/proxy no ambiente de destino.
+
+## 11. Adendo 0.7 — recursos sociais, privacidade e administração
+
+**Versão 0.7.0 concluída e validada localmente.** Este adendo prevalece sobre as seções históricas acima quando citarem recursos ainda fora de escopo na 0.6.0.
+
+| Área | Entrega 0.7 |
+|---|---|
+| Setup inicial | Sem administrador, `/` mostra configuração inicial; páginas normais redirecionam e APIs ficam bloqueadas (exceto sessão/setup/disponibilidade/saúde/diagnóstico/legais). Criação atômica da primeira conta `moderator` com Argon2id e validação, sem senha padrão; concorrência gera um único vencedor; depois retorna 409 e não reabre |
+| Amigos/presença | Solicitações, aceite/recusa persistida, cancelamento, remoção, busca, bloqueios; presença online por WebSocket real, sala pública/privada sem vazamento de dados privados, `Seguir / Entrar na sala` com validação de senha/capacidade/bloqueio/banimento/sala anterior; eventos em tempo real |
+| Galeria | Curtidas/estrelas únicas e idempotentes; comentários com autoria/data/limite/paginação/exclusão/denúncia/moderação e proteção XSS; Destaques da Semana com dados reais, janela de 7 dias, fórmula transparente e resistência a curtidas repetidas/próprias |
+| DMs | Conversas individuais persistentes em SQLite, tempo real, histórico paginado, não lidas, lista de conversas, privacidade/bloqueios, limites, isolamento entre usuários e ausência de listagem administrativa indiscriminada |
+| Privacidade/bloqueios | `showOnline`, `showRoom`, `friendRequests`, `directMessages`, `showActivity`, `showPosts`; bloqueio simétrico e independente; perfil/mural/histórico respeitam controles; alvo do bloqueio não recebe indicação explícita |
+| Legal | Páginas reais `/termos/` e `/privacidade/` integradas ao rodapé e à identidade visual, descrevendo SQLite, cookies, DMs sem E2E, backups, retenção e limitações |
+| Administração | `/admin/` com verificação no servidor; dashboard; busca/detalhe/histórico de usuários; suspensão temporária/desativação/reativação com justificativa; **promoção de outro usuário ativo a moderador e remoção de administração** (auditadas, sem autodemissão); moderação de denúncias com ocultar/restaurar publicação e remover/restaurar comentário; evidência de DM só por caso denunciado com auditoria de acesso; trilha `admin_audit` |
+| Banco | Schema 5, 32 tabelas; migração `004.sql` aditiva + reconstrução preservada de `friendships`; backfill de privacidade; `005.sql` cria a conta reservada `SISTEMA`; upgrade 003→004→005 testado |
+| SISTEMA | Conta reservada inutilizável para login/cadastro/convite/sanções; envia DM automática em tempo real ao autor da denúncia em toda decisão (recusada, aceita/resolvida ou outra), com protocolo e justificativa; excluída de buscas/estatísticas/lista de usuários comuns |
+
+### Testes e validação 0.7
+
+- Suíte `unittest` completa com `-W error`: **81 testes aprovados** (67 anteriores adaptados + 6 sociais + 6 administrativos/migração + 2 de SISTEMA/mensagens), apenas em bancos/caixas/portas temporários.
+- `validacao/social_0_7.py` aprovado em **Chrome** e **Edge**: setup pela interface, duas contas em contextos independentes, amigos/presença sem recarregar, DMs em tempo real, curtidas/comentários XSS, Destaques, denúncia, painel admin (moderação, sanção/reativação, auditoria), privacidade refletida em outro navegador e páginas legais.
+- `validacao/funcional.py` (Chrome) e `validacao/compatibilidade.py` (Chrome/Edge, inclusive `GARTIC_EMAIL=YES`) reexecutados e aprovados após o bootstrap administrativo temporário dos scripts.
+- Persistência/integridade: reinício com o mesmo SQLite preservou DMs, amizades, sanções, auditoria e dados de partida; upgrade 003→004 preservou amizade/desenho/publicação/comentário; `PRAGMA foreign_key_check` vazio e `integrity_check=ok` nos bancos de teste. `Web archive` intacto (148 arquivos, 26.215.634 bytes, SHA-256 agregado `da06b12179b6b21718c35c0164f37b78b4afc3b015e9dee7044f6b3cc9124c04`).
+- O banco principal permaneceu sem dados de teste; na última verificação estava em schema 4 (duas contas moderadoras), sem a conta SISTEMA. Ao reiniciar o servidor, a migração 005 será aplicada com backup automático e criará a conta reservada `SISTEMA` sem alterar usuários/dados existentes.
+
+### Limitações e riscos 0.7
+
+- DMs não usam criptografia de ponta a ponta; o operador com acesso físico ao SQLite/backups pode ler dados. A restrição administrativa por caso/auditoria cobre apenas as rotas do portal.
+- Presença online depende de WebSocket ativo; clientes sem conexão social aparecem offline. Não há Web Push nem serviço externo de notificações; múltiplas abas recebem eventos e deduplicam por id.
+- Não há exclusão automática de conta/DMs pela interface; pedidos dependem do operador via Contato/SQLite/backups.
+- Limites de frequência, presença e notificações são locais ao processo; múltiplas instâncias não são suportadas.
+- Relatório consolidado com auditoria inicial, rotas, problemas corrigidos e evidências: [RELATORIO_0_7.md](RELATORIO_0_7.md).

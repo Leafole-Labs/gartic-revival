@@ -20,6 +20,11 @@ from revival.services import SERVICES
 from revival.util import now
 
 
+try:
+    from tests.support import bootstrap_admin
+except ImportError:
+    from support import bootstrap_admin
+
 class ResilienceStage7(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -31,6 +36,7 @@ class ResilienceStage7(unittest.IsolatedAsyncioTestCase):
         self.server = TestServer(self.app)
         await self.server.start_server()
         self.addAsyncCleanup(self.server.close)
+        await bootstrap_admin(self.server, self.settings)
 
     async def restart_server(self):
         self.app = create_app(self.settings)
@@ -265,6 +271,7 @@ class ResilienceStage7(unittest.IsolatedAsyncioTestCase):
         await trusted_server.start_server()
         self.addAsyncCleanup(trusted_server.close)
         proxy_settings = trusted[SERVICES].settings
+        await bootstrap_admin(trusted_server, proxy_settings)
         proxy_client = ClientSession(base_url=trusted_server.make_url("/"), cookie_jar=CookieJar(unsafe=True))
         self.addAsyncCleanup(proxy_client.close)
         response = await proxy_client.get("/api/v1/session")

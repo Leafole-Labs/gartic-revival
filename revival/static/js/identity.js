@@ -1,20 +1,17 @@
 import {$,block} from './layout.js'
-import {act,api,date,emailEnabled,esc,me,modal,message,submit,categoryOptions,pager} from './client.js'
+import {act,api,date,emailEnabled,esc,followFriend,me,modal,message,refreshCounts,submit,categoryOptions,pager} from './client.js'
 import {gallery} from './gallery.js'
 import {render} from './paint.js'
 
-const delivery='Verifique a caixa local configurada no servidor. Nenhum e-mail foi enviado.'
 const pass='<label>Nova senha<input name="password" type="password" minlength="12" maxlength="128" required></label><label>Confirmação<input name="confirmPassword" type="password" required></label>'
 
 export function recover() {
   if(!emailEnabled)return
   modal('Recuperar senha',`<form class="fields" id="recover">
-    <label>E-mail<input type="email" name="email" required></label><button class="orange">${emailEnabled?'Enviar link por e-mail':'Gerar link local'}</button></form>`)
+    <label>E-mail<input type="email" name="email" required></label><button class="orange">Enviar link por e-mail</button></form>`)
   submit($('#recover'),async d=>{
     await api('resets',d)
-    message('Pedido recebido', emailEnabled
-      ? 'Se a conta for elegível, o link de recuperação foi enviado para a caixa de entrada (ou spam) do e-mail cadastrado com a conta.'
-      : 'Se a conta for elegível, o link foi gerado. '+delivery)
+    message('Pedido recebido','Se a conta for elegível, o link de recuperação foi enviado para a caixa de entrada (ou spam) do e-mail cadastrado com a conta.')
   })
 }
 
@@ -38,13 +35,14 @@ export function account(){
     if(terms)terms.textContent=terms.textContent.replace(' para recuperação de senha','')
   }
   if(me.role){
-    if(login.closest('details')) login.closest('details').querySelector('summary').textContent=me.nick
-    login.outerHTML=`<div class="account"><a href="/perfil/${me.nick}">${me.nick} · Perfil</a>
-      <p><a href="/meus-desenhos/">Meus desenhos</a></p>
-      ${me.role==='moderator'?'<p><a href="/moderacao/">Moderação</a></p>':''}
+    if(login?.closest('details')) login.closest('details').querySelector('summary').textContent=me.nick
+    if(login) login.outerHTML=`<div class="account"><a href="/perfil/${encodeURIComponent(me.nick)}">${esc(me.nick)} — Perfil</a>
+      <p><a href="/meus-desenhos/">Meus desenhos</a> • <a href="/amigos/">Amigos</a> • <a href="/mensagens/">Mensagens</a></p>
+      <p><a href="/configuracoes/">Privacidade e segurança</a></p>
+      ${me.role==='moderator'?'<p><a href="/admin/">Painel administrativo</a> • <a href="/moderacao/">Moderação</a></p>':''}
       <button id="logout" class="gray">Deslogar</button></div>`
     $('#logout').onclick=act(async()=>{await api('session',undefined,'DELETE');location.href='/'})
-  }else{
+  }else if(login){
     submit(login,async()=>{
       await api('sessions',{nick:login.elements[0].value,password:login.elements[1].value})
       location.reload()
@@ -93,13 +91,34 @@ export function account(){
 export async function profile(login){
   const user=await api('users/'+encodeURIComponent(login))
   const own=user.id===me.id
+  const roomText=user.room?(user.room.private?'Em uma sala privada':`Em uma sala: ${esc(user.room.name)} (${user.room.occupied}/${user.room.capacity})`):''
+  function friendArea(){
+    if(own||!me.role)return ''
+    const relation=user.relationship||'none'
+    if(relation==='system')return '<p>Conta reservada do sistema para avisos de moderação.</p>'
+    if(relation==='blocked')return `<p>Você bloqueou este usuário.</p><button type="button" id="unblockUser">Desbloquear</button>`
+    const block=`<button type="button" id="blockUser">Bloquear</button>`
+    const messageLink=`<a href="/mensagens/?u=${user.id}">Enviar mensagem</a>`
+    if(relation==='friend')return `<p>Vocês são amigos.</p>
+      ${user.room?`<button type="button" class="gray" id="followFriend">Seguir / Entrar na sala</button>`:''}
+      ${messageLink} <button type="button" id="removeFriend">Remover amigo</button> ${block}`
+    if(relation==='incoming')return `<p>Solicitação de amizade recebida.</p>
+      <button type="button" class="gray" id="acceptFriend">Aceitar amizade</button>
+      <button type="button" id="declineFriend">Recusar</button> ${block}`
+    if(relation==='outgoing')return `<p>Solicitação de amizade enviada.</p>
+      <button type="button" id="cancelFriend">Cancelar solicitação</button> ${block}`
+    return `<button type="button" class="gray" id="addFriend">Adicionar amigo</button> ${messageLink} ${block}`
+  }
   $('article').innerHTML=block(user.nick,`
-    ${user.avatar?`<img class="avatar" src="/api/v1/users/${user.nick}/avatar" alt="Avatar">`:''}
+    ${user.avatar?`<img class="avatar" src="/api/v1/users/${encodeURIComponent(user.nick)}/avatar" alt="Avatar">`:''}
     ${own?`<h3>${esc(user.name)}</h3>`:''}Desde ${date(user.createdAt)}
-    <p>${user.points} pontos · ${user.wins} vitórias · ${user.games} partidas classificadas</p>
-    ${own?'<button id="edit" class="gray">Editar perfil</button>':`<button data-report="targetUser" data-id="${user.id}">Denunciar</button>`}
+    <p class="profile-presence"><span class="presence ${user.online?'online':'offline'}"></span>${user.online?'Online':'Offline'}${roomText?' • '+roomText:''}</p>
+    <p>${user.points} pontos • ${user.wins} vitórias • ${user.games} partidas classificadas</p>
+    <div class="friend-area" id="profileFriend">${friendArea()}</div>
+    ${own?'<p><button id="edit" class="gray">Editar perfil</button> <a href="/amigos/">Meus amigos</a> • <a href="/configuracoes/">Privacidade</a></p>':(user.relationship==='system'?'':`<p><button data-report="targetUser" data-id="${user.id}">Denunciar</button></p>`)}
+    ${!own&&!me.role?'<p><a href="/cadastro/">Crie uma conta</a> para adicionar amigos e enviar mensagens.</p>':''}
     <h3>${own?'Últimas partidas':'Últimas partidas públicas'}</h3>
-    ${user.history.map(g=>`<p>${date(g.endedAt)} · ${esc(g.name)} · ${g.points} pontos ${g.ranked?'· Classificada':'· Fora do ranking'} ${g.victory?'· Venceu':''}</p>`).join('')||'Sem partidas'}
+    ${user.history.map(g=>`<p>${date(g.endedAt)} • ${esc(g.name)} • ${g.points} pontos ${g.ranked?'• Classificada':'• Fora do ranking'} ${g.victory?'• Venceu':''}</p>`).join('')||'Sem partidas'}
     <h3>Desenhos</h3><div id="works" class="gallery"></div>`)
   if(own)$('#edit').onclick=()=>{
     modal('Editar perfil',`<form class="fields" id="profile">
@@ -116,6 +135,20 @@ export async function profile(login){
       location.reload()
     })
   }
+  if(!own&&me.role){
+    const reload=async()=>{await profile(login);await refreshCounts()}
+    const bind=(id,fn)=>{const node=$('#'+id);if(node)node.onclick=act(fn)}
+    bind('addFriend',async()=>{await api('friends/requests',{id:user.id});await reload()})
+    bind('acceptFriend',async()=>{await api(`friends/requests/${user.id}/accept`,{});await reload()})
+    bind('declineFriend',async()=>{await api(`friends/requests/${user.id}/decline`,{});await reload()})
+    bind('cancelFriend',async()=>{await api(`friends/requests/${user.id}`,{},'DELETE');await reload()})
+    bind('removeFriend',async()=>{if(confirm('Remover esta amizade?')){await api('friends/'+user.id,{},'DELETE');await reload()}})
+    bind('blockUser',async()=>{if(confirm('Bloquear este usuário?')){await api('blocks',{id:user.id});await reload()}})
+    bind('unblockUser',async()=>{await api('blocks/'+user.id,{},'DELETE');await reload()})
+    bind('followFriend',()=>followFriend(user.id,user.room))
+  }
+  if(user.relationship==='system'){$('#works').textContent='Conta reservada do sistema.';return}
+  if(user.postsVisible===false && !own){$('#works').textContent='Publicações ocultas.';return}
   await gallery($('#works'),{nick:login})
 }
 
@@ -142,11 +175,11 @@ export async function moderation(page=1){
     const form=document.createElement('form')
     const actions={resolve:'Resolver',reject:'Rejeitar'}
     if(c.targetUser)actions.disable='Desativar conta'
-    if(c.post||c.message)actions.hide='Ocultar'
+    if(c.post||c.message||c.comment)actions.hide='Ocultar'
     if(c.proposedTerm)actions.addWord='Aprovar palavra'
     if(c.word)actions.disableWord='Desativar palavra'
-    form.innerHTML=`<h3>#${c.id} · ${esc(c.kind)}</h3><p>${esc(c.body)}</p>
-      <p>${esc(c.evidence||c.title||c.proposedTerm||c.term||c.contactEmail||c.roomName||c.targetName)}</p>
+    form.innerHTML=`<h3>#${c.id} — ${esc(c.kind)}</h3><p>${esc(c.body)}</p>
+      <p>${esc(c.evidence||c.commentBody||c.title||c.proposedTerm||c.term||c.contactEmail||c.roomName||c.targetName)}</p>
       <select name="action">${Object.entries(actions).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
       <input required name="reason" placeholder="Justificativa"><button class="gray">Registrar</button>`
     container.append(form)

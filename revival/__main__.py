@@ -20,7 +20,7 @@ async def promote(settings, nick):
         """, (nick.lower(),)).rowcount)
         if not changed:
             raise SystemExit("Conta ativa não encontrada")
-        print("Moderador local configurado.")
+        print("Administração local configurada.")
 
 
 def main():

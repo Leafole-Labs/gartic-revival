@@ -18,6 +18,11 @@ from revival.services import SERVICES
 from revival.util import now
 
 
+try:
+    from tests.support import bootstrap_admin
+except ImportError:
+    from support import bootstrap_admin
+
 class SecurityStage7(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -29,6 +34,7 @@ class SecurityStage7(unittest.IsolatedAsyncioTestCase):
         self.server = TestServer(self.app)
         await self.server.start_server()
         self.addAsyncCleanup(self.server.close)
+        await bootstrap_admin(self.server, self.settings)
 
     async def client(self):
         client = ClientSession(base_url=self.server.make_url("/"), cookie_jar=CookieJar(unsafe=True))
@@ -146,7 +152,8 @@ class SecurityStage7(unittest.IsolatedAsyncioTestCase):
         await self.api(a, "sessions", dict(nick="' OR 1=1 --", password="x"), status=400)
         await self.api(a, "users/%27%20OR%201%3D1--", status=400)
         await self.api(a, "drawings/%27%20OR%201%3D1--", status=400)
-        self.assertEqual(await self.service.db.query("SELECT count(*) FROM users"), [(1,)])
+        self.assertEqual(await self.service.db.query("""SELECT count(*) FROM users u JOIN principals p ON p.id=u.id
+            WHERE u.role='user' AND p.nickKey!='sistema'"""), [(1,)])
         response = await a.get("/?q=%3Cscript%3Ealert(1)%3C/script%3E")
         self.assertEqual(response.status, 200)
         self.assertNotIn("<script>alert(1)</script>", await response.text())
