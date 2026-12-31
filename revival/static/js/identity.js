@@ -7,6 +7,7 @@ const delivery='Verifique a caixa local configurada no servidor. Nenhum e-mail f
 const pass='<label>Nova senha<input name="password" type="password" minlength="12" maxlength="128" required></label><label>Confirmação<input name="confirmPassword" type="password" required></label>'
 
 export function recover() {
+  if(!emailEnabled)return
   modal('Recuperar senha',`<form class="fields" id="recover">
     <label>E-mail<input type="email" name="email" required></label><button class="orange">${emailEnabled?'Enviar link por e-mail':'Gerar link local'}</button></form>`)
   submit($('#recover'),async d=>{
@@ -31,6 +32,11 @@ export function tokenFlow(){
 
 export function account(){
   const login=$('.login')
+  if(!emailEnabled){
+    login?.querySelectorAll('[data-later="Esqueci minha senha"]').forEach(element=>element.remove())
+    const terms=document.querySelector('form[data-feature="Cadastro"] .terms p')
+    if(terms)terms.textContent=terms.textContent.replace(' para recuperação de senha','')
+  }
   if(me.role){
     if(login.closest('details')) login.closest('details').querySelector('summary').textContent=me.nick
     login.outerHTML=`<div class="account"><a href="/perfil/${me.nick}">${me.nick} · Perfil</a>

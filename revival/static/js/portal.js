@@ -59,9 +59,9 @@ document.addEventListener('click', e => {
   closeOthers(e.target.closest('details'))
   const target = e.target.closest('button')
   if (!target) return
-  if(target.hasAttribute('data-privacy'))return message('Privacidade', emailEnabled
-    ? 'Este servidor armazena cadastro, desenhos, histórico e mensagens. Não publique dados pessoais. O link de recuperação de senha é enviado para a caixa de entrada (ou spam) do e-mail cadastrado com a conta.'
-    : 'Este servidor armazena cadastro, desenhos, histórico e mensagens. Não publique dados pessoais. Os links de recuperação ficam na caixa do operador local.')
+  if(target.hasAttribute('data-privacy'))return message('Privacidade',
+    'Este servidor armazena cadastro, desenhos, histórico e mensagens. Não publique dados pessoais.'+
+    (emailEnabled?' O link de recuperação de senha é enviado para a caixa de entrada (ou spam) do e-mail cadastrado com a conta.':''))
   if(target.dataset.report)return report(target.dataset.report,target.dataset.id)
   const action=target.dataset.later
   if(!action)return
@@ -70,7 +70,7 @@ document.addEventListener('click', e => {
     case 'Praticar': case 'Criar Novo':location.href='/praticar/';break
     case 'Criar Sala':configure();break
     case 'Rank do Dia (Pontos)':location.href='/rank/dia/';break
-    case 'Esqueci minha senha':recover();break
+    case 'Esqueci minha senha':if(emailEnabled)recover();break
     case 'Denunciar':report();break
     case 'Sugerir Palavras':report(null,null,'suggest');break
     case 'Reclamar Palavras':report(null,null,'dispute');break

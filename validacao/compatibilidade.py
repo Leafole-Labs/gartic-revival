@@ -48,9 +48,12 @@ def verify_with_token(browser, origin, box, tag):
     assert page.locator('a[href="https://github.com/Leafole-Labs/gartic-revival"]').count() == 1
     assert "Nossos Apps" not in page.locator("header").inner_text()
     assert "Nosso Canal" not in page.locator("header").inner_text()
+    assert page.locator('[data-later="Esqueci minha senha"]').count() == 0
     page.locator("footer [data-privacy]").click()
     page.wait_for_selector("dialog[open]")
-    assert "caixa do operador local" in page.locator("dialog").inner_text()
+    privacy = page.locator("dialog").inner_text()
+    assert "caixa do operador local" not in privacy
+    assert "caixa de entrada" not in privacy
     page.keyboard.press("Escape")
     page.wait_for_function("!document.querySelector('dialog').open")
     profile_payload = '<img src=x onerror="window.__xss=1">'
@@ -126,6 +129,7 @@ def check_email_privacy(browser, origin):
     text = page.locator("dialog").inner_text()
     assert "caixa de entrada (ou spam)" in text
     assert "e-mail cadastrado" in text
+    assert "caixa do operador local" not in text
     page.keyboard.press("Escape")
     page.locator("[data-later='Esqueci minha senha']").click()
     page.wait_for_selector("#recover")

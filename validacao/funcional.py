@@ -221,19 +221,10 @@ def check_portal(a,b,origin,box):
     print('Busca, denúncia, permissão, contato e moderação OK')
     check_match(a,b,url,origin)
     b.goto(origin)
+    assert b.locator('[data-later="Esqueci minha senha"]').count()==0
     b.click('#logout')
-    b.click('[data-later="Esqueci minha senha"]')
-    b.fill('#recover input','b@example.org')
-    b.click('#recover button')
-    b.get_by_text('Pedido recebido').wait_for()
-    b.goto(next(box.glob('*.txt')).read_text(encoding='utf8').splitlines()[1])
-    for field in ('password','confirmPassword'):
-        b.fill('#confirm [name='+field+']','Outra_senha456')
-    b.click('#confirm button')
-    b.get_by_text('Concluído').wait_for()
-    b.click('#close')
     b.fill('.login input:first-child','Beto')
-    b.fill('.login input[type=password]','Outra_senha456')
+    b.fill('.login input[type=password]','Senha_teste123')
     b.click('.login .orange')
     b.wait_for_selector('#logout')
     other=b.context.new_page()
@@ -241,7 +232,7 @@ def check_portal(a,b,origin,box):
     other.wait_for_selector('#mine')
     b.click('#logout')
     other.get_by_text('Acesso restrito').wait_for(timeout=6000)
-    print('Recuperação, login, logout e sincronização entre abas OK')
+    print('Recuperação oculta sem e-mail, login, logout e sincronização entre abas OK')
 
 
 def check_match(a,b,url,origin):
