@@ -18,8 +18,6 @@ export const pages = {
 
       <h2 id="projeto">Uma ideia que virou projeto</h2>
       <p>O Re:Art começou como uma mistura de nostalgia e curiosidade técnica. A proposta inicial era simples: devolver o gosto de jogar em salas multiplayer, com desenho e adivinhação no mesmo lugar. Para isso, não bastava montar uma tela parecida com a antiga; era preciso refazer a base do zero, com escolhas próprias e espaço para que o projeto pudesse crescer.</p>
-      <p>Com o tempo, o que era só um revival foi ganhando corpo. O projeto cresceu aos poucos, somando recursos e ajustando o que já existia. Contas e perfis deram nome às pessoas, as relações sociais aproximaram quem jogava junto, e o desenho ganhou ferramentas mais completas. Depois vieram os replays, o modo espectador e outras formas de acompanhar e compartilhar o que acontece no portal.</p>
-      <p>O Re:Art deixou de ser apenas uma tentativa de reproduzir uma experiência antiga e passou a ter estrutura e personalidade próprias. A vontade de preservar o jogo continua, mas agora divide espaço com a vontade de construir uma plataforma que funcione bem por si só.</p>
 
       <h2 id="legado">O legado do Gartic</h2>
       <p>O Gartic original foi criado pelos amigos Henrique e Rafael e colocado no ar em 7 de março de 2008, depois de cerca de seis meses de desenvolvimento. A primeira divulgação foi feita entre os usuários do ThothGame. Em agosto de 2008, o portal ganhou cadastros, rankings, perfis e murais de desenhos, ajudando a firmar a experiência multiplayer de desenhar e adivinhar que ficou conhecida no Brasil.</p>
