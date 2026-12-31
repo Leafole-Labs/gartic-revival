@@ -9,7 +9,7 @@ from aiohttp import web
 from .config import STATIC, Settings
 from .routes import routes
 from .services import SERVICES, Services
-from .util import log
+from .util import log, origin_matches, request_origin, wildcard_host
 from .websocket import socket
 from . import accounts, rooms, community
 from .api import routes as api_routes
@@ -26,11 +26,12 @@ async def errors(request, handler):
     settings = request.app[SERVICES].settings
     try:
         origin_url = urlsplit(settings.origin)
-        if request.host.split(":")[0].lower() != origin_url.hostname:
-            raise web.HTTPForbidden()
-        if settings.production and request.host.lower() != origin_url.netloc.lower():
-            raise web.HTTPForbidden()
-        if (origin is not None or request.method not in ("GET", "HEAD")) and origin != settings.origin:
+        if not wildcard_host(settings):
+            if request.host.split(":")[0].lower() != origin_url.hostname:
+                raise web.HTTPForbidden()
+            if settings.production and request.host.lower() != origin_url.netloc.lower():
+                raise web.HTTPForbidden()
+        if (origin is not None or request.method not in ("GET", "HEAD")) and not origin_matches(request, origin, settings):
             raise web.HTTPForbidden()
         if request.headers.get("Sec-Fetch-Site") == "cross-site" and request.path.startswith(("/api/","/ws/")):
             raise web.HTTPForbidden()
@@ -48,11 +49,17 @@ async def errors(request, handler):
 
 async def prepare(request, response):
     rid = request.get(REQUEST_ID, "")
+    settings = request.app[SERVICES].settings
+    connect = ["'self'", request_origin(request, settings).replace("http", "ws", 1),
+               "https://cloudflareinsights.com"]
+    if wildcard_host(settings):
+        connect.append(f"wss://{request.host}")
+        connect.append(f"ws://{request.host}")
     response.headers.update({
         "X-Request-ID": rid, "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
-        "Content-Security-Policy": "default-src 'self'; connect-src 'self' " +
-        request.app[SERVICES].settings.origin.replace("http", "ws", 1) +
+        "Content-Security-Policy": "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; "
+        "connect-src " + " ".join(dict.fromkeys(connect)) +
         "; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
     })
     log("http", requestId=rid, status=response.status, method=request.method)

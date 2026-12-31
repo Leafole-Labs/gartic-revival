@@ -9,6 +9,7 @@ from aiohttp import WSMsgType, web
 
 from .services import SERVICES
 from .api import Invalid
+from .util import origin_matches
 
 PING = 10
 TIMEOUT = 20
@@ -43,7 +44,7 @@ def decode(msg):
 
 async def socket(request):
     services = request.app[SERVICES]
-    if request.headers.get("Origin") != services.settings.origin:
+    if not origin_matches(request, request.headers.get("Origin"), services.settings):
         raise web.HTTPForbidden()
     secret = request.cookies.get("sid")
     if not await services.sessions.lookup(secret, touch=False):

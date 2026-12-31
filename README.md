@@ -23,9 +23,9 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python -m revival
 ```
 
-Em atualização, repetir apenas a instalação de `requirements.txt` e iniciar. Abrir o [portal](http://127.0.0.1:8080/) ou o [diagnóstico](http://127.0.0.1:8080/diagnostico/) usando o mesmo host da origem configurada. O diagnóstico mostra versão, HTTP, WAL, schema 2 e WebSocket conectado após ping e pong. Ctrl+C encerra conexões e o banco.
+Em atualização, repetir apenas a instalação de `requirements.txt` e iniciar. Abrir o [portal](http://127.0.0.1:8080/) ou o [diagnóstico](http://127.0.0.1:8080/diagnostico/). Por padrão o servidor aceita conexões em todas as interfaces IPv4 (`REVIVAL_HOST=0.0.0.0`): funciona por `127.0.0.1`, `localhost`, `0.0.0.0` (quando suportado pelo cliente) ou pelo IP da máquina na rede local, desde que a origem da requisição seja a mesma do `Host`/`REVIVAL_ORIGIN`. Para restringir ao próprio computador, defina `REVIVAL_HOST=127.0.0.1`. O diagnóstico mostra versão, HTTP, WAL, schema 2 e WebSocket conectado após ping e pong. Ctrl+C encerra conexões e o banco.
 
-[.env.example](.env.example) lista as variáveis de ambiente. O aplicativo lê automaticamente um arquivo `.env` na raiz do projeto, se existir; variáveis já definidas no ambiente do processo têm prioridade sobre o arquivo. Use `.env.example` como modelo e não versione o `.env` (ele está no `.gitignore`). A origem padrão acompanha host e porta quando `REVIVAL_ORIGIN` não está definida. Exemplo em outra porta e banco temporário:
+[.env.example](.env.example) lista as variáveis de ambiente. O aplicativo lê automaticamente um arquivo `.env` na raiz do projeto, se existir; variáveis já definidas no ambiente do processo têm prioridade sobre o arquivo. Use `.env.example` como modelo e não versione o `.env` (ele está no `.gitignore`). Com `REVIVAL_ORIGIN` ausente, a origem padrão é `http://127.0.0.1:<porta>` (ou `http://<host>:<porta>` para host explícito diferente de `0.0.0.0`); para links de recuperação acessíveis por outro dispositivo, defina `REVIVAL_ORIGIN` com o endereço real (ex.: `http://192.168.1.10:8080`). Exemplo em outra porta e banco temporário:
 
 ```powershell
 $env:REVIVAL_PORT = '8090'
@@ -45,7 +45,7 @@ python3.12 -m venv .venv
 .venv/bin/python -m pip check
 ```
 
-Desenvolvimento aceita somente loopback (`127.0.0.1` ou `localhost`). Produção exige `REVIVAL_ENV=production` e `REVIVAL_ORIGIN` com `https`, nome de host ou IPv4, sem barra final. O servidor fala HTTP localmente e deve ficar atrás de proxy reverso confiável com TLS, preservando `Host` e `Origin` e encaminhando WebSocket. Não expor a porta do aplicativo diretamente à internet. Exemplo de ambiente em `/etc/revival.env`:
+Desenvolvimento aceita `127.0.0.1`, `localhost` ou `0.0.0.0` como `REVIVAL_HOST`; com `0.0.0.0` aceita requisições same-origin por qualquer Host/IP local ou nome da máquina, mantendo CSRF/Origin estritos (o Origin precisa ser igual a `REVIVAL_ORIGIN` ou exatamente `http://<Host da requisição>`). Produção (`REVIVAL_ENV=production`) exige `REVIVAL_ORIGIN` com `https`, nome de host ou IPv4, sem barra final, e mantém a checagem estrita de `Host`/`Origin`. O servidor fala HTTP localmente e deve ficar atrás de proxy reverso confiável com TLS, preservando `Host` e `Origin` e encaminhando WebSocket. Não expor a porta do aplicativo diretamente à internet. Exemplo de ambiente em `/etc/revival.env`:
 
 ```ini
 REVIVAL_ENV=production
@@ -68,6 +68,8 @@ Restart=on-failure
 ```
 
 Logs são linhas JSON em `stderr` (coletadas pelo journald); não incluem senhas, tokens, palavras secretas nem texto de conversa. Cookies `Secure` são emitidos em produção.
+
+**Cloudflare/produção.** Atrás de proxy TLS (Nginx, Caddy ou Cloudflare Tunnel), use `REVIVAL_ENV=production` e `REVIVAL_ORIGIN=https://seu-dominio` sem barra final; o proxy deve preservar `Host` e `Origin` e encaminhar WebSocket. Com `REVIVAL_HOST=0.0.0.0` em desenvolvimento, requisições same-origin são aceitas por `http://` ou `https://` enquanto o host/porta forem os mesmos da requisição, e o CSP libera `ws://` e `wss://` para esse host; o modo estrito de produção continua comparando exatamente `REVIVAL_ORIGIN`. O CSP permite somente scripts próprios e o beacon do Cloudflare Insights (`static.cloudflareinsights.com` / `cloudflareinsights.com`), que o proxy pode injetar; outros scripts externos continuam bloqueados. Extensões do navegador (ex.: carteiras cripto) geram mensagens próprias no console (`contentscript.js`), sem relação com o portal.
 
 **Proxy reverso e limites por IP.** Por padrão o limite por IP usa o endereço TCP da conexão; cabeçalhos `X-Forwarded-For` e `Forwarded` são ignorados. Atrás de proxy reverso local sem configuração adicional, todos os clientes compartilham o IP do proxy e, portanto, os limites agregados (por exemplo: 600 requisições/min, 60 novas sessões/min e 30 entradas em sala/min). Se o proxy estiver em um IP conhecido e sob seu controle, definir `REVIVAL_TRUSTED_PROXY=<ip>` (por exemplo `127.0.0.1`). Somente quando a conexão TCP vier exatamente desse IP o **último** valor de `X-Forwarded-For` será validado como IP e usado nos limites; entradas anteriores, inválidas ou de conexões diretas são ignoradas. O cabeçalho padronizado `Forwarded` não é lido. Configure o proxy para sobrescrever ou acrescentar o IP do cliente ao `X-Forwarded-For` e nunca exponha a porta do aplicativo diretamente à internet. O `.env.example` traz um modelo comentado.
 

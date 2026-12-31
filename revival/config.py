@@ -58,9 +58,11 @@ class Settings:
                 or url.port == 0
                 or self.origin != f"{scheme}://{url.netloc}" or not 1 <= self.port <= 65535):
             raise ValueError("Origem ou porta inválida")
-        if not self.production and (self.host not in ("127.0.0.1", "localhost")
-                                    or url.hostname not in ("127.0.0.1", "localhost")):
-            raise ValueError("Desenvolvimento requer loopback")
+        if not self.production:
+            if self.host not in ("127.0.0.1", "localhost", "0.0.0.0"):
+                raise ValueError("Desenvolvimento requer loopback ou 0.0.0.0")
+            if self.host != "0.0.0.0" and url.hostname not in ("127.0.0.1", "localhost"):
+                raise ValueError("Desenvolvimento requer loopback")
         db = private_path(self.db)
         folder = private_path(self.mailbox or db.parent / "mailbox")
         if db.is_dir() or folder.is_file() or db == folder:
@@ -94,7 +96,8 @@ class Settings:
         if env not in ("development", "production"):
             raise ValueError("REVIVAL_ENV inválido")
         port = int(os.getenv("REVIVAL_PORT", "8080"))
-        host = os.getenv("REVIVAL_HOST", "127.0.0.1")
+        host = os.getenv("REVIVAL_HOST", "0.0.0.0")
+        origin_host = "127.0.0.1" if host == "0.0.0.0" else host
         mailbox = os.getenv("REVIVAL_MAILBOX")
         trusted_proxy = os.getenv("REVIVAL_TRUSTED_PROXY") or None
         email_enabled = os.getenv("GARTIC_EMAIL", "NO").strip().upper() == "YES"
@@ -110,6 +113,6 @@ class Settings:
             except ValueError as exc:
                 raise ValueError("Configuração de e-mail SMTP inválida") from exc
         return cls((ROOT / os.getenv("REVIVAL_DB", "data/revival.sqlite3")).resolve(),
-                   os.getenv("REVIVAL_ORIGIN", f"http://{host}:{port}"),
+                   os.getenv("REVIVAL_ORIGIN", f"http://{origin_host}:{port}"),
                    host, port, env == "production", ROOT / mailbox if mailbox else None,
                    trusted_proxy, email_enabled, smtp_server, smtp_port, smtp_login, smtp_password)

@@ -135,9 +135,42 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         response = await self.client.get("/health", headers={"Host": "other.test"})
         self.assertEqual(response.status, 403)
         with self.assertRaises(ValueError):
-            Settings(self.settings.db, host="0.0.0.0")
+            Settings(self.settings.db, host="192.168.1.10")
         with self.assertRaises(ValueError):
             Settings(self.settings.db, production=True)
+        wildcard = Settings(self.settings.db.with_name("wildcard.db"), host="0.0.0.0")
+        app = create_app(wildcard)
+        async with TestClient(TestServer(app), cookie_jar=CookieJar(unsafe=True)) as client:
+            response = await client.get("/api/v1/session")
+            self.assertEqual(response.status, 200)
+            session = await response.json()
+            base = f"{response.url.scheme}://{response.url.host}:{response.url.port}"
+            csp = response.headers["Content-Security-Policy"]
+            self.assertIn(f"ws://{response.url.host}:{response.url.port}", csp)
+            self.assertIn(f"wss://{response.url.host}:{response.url.port}", csp)
+            self.assertIn("https://static.cloudflareinsights.com", csp)
+            response = await client.get("/health", headers={"Host": "0.0.0.0:8080"})
+            self.assertEqual(response.status, 200)
+            contact = dict(kind="contact", name="Teste", email="t@example.org", body="Oi")
+            response = await client.post("/api/v1/cases", json=contact,
+                                         headers={"Origin": base, "X-CSRF": session["csrf"]})
+            self.assertEqual(response.status, 200)
+            https_origin = f"https://{response.url.host}:{response.url.port}"
+            response = await client.post("/api/v1/cases", json=contact,
+                                         headers={"Origin": https_origin, "X-CSRF": session["csrf"]})
+            self.assertEqual(response.status, 200)
+            response = await client.post("/api/v1/cases", json=contact,
+                                         headers={"Host": "192.168.10.20:8080",
+                                                  "Origin": "http://192.168.10.20:8080",
+                                                  "X-CSRF": session["csrf"]})
+            self.assertEqual(response.status, 200)
+            response = await client.post("/api/v1/cases", json=contact,
+                                         headers={"Origin": "https://evil.example", "X-CSRF": session["csrf"]})
+            self.assertEqual(response.status, 403)
+            socket = await client.ws_connect("/ws/v1", headers={"Origin": base})
+            await socket.send_json({"v": 1, "type": "sync", "csrf": session["csrf"]})
+            self.assertEqual((await socket.receive_json(timeout=3))["type"], "ready")
+            await socket.close()
 
     async def test_logout_disconnects(self):
         ws = await self.open_socket()

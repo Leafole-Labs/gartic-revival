@@ -25,6 +25,27 @@ def require(condition, message="Dados inválidos", status=400):
         raise Invalid(message, status)
 
 
+def wildcard_host(settings):
+    return not settings.production and settings.host == "0.0.0.0"
+
+
+def request_origin(request, settings):
+    if wildcard_host(settings):
+        return f"{'https' if settings.production else 'http'}://{request.host}"
+    return settings.origin
+
+
+def origin_matches(request, origin, settings):
+    if wildcard_host(settings):
+        if origin is None:
+            return False
+        origin = origin.lower()
+        host = request.host.lower()
+        return (origin == settings.origin.lower()
+                or origin in (f"http://{host}", f"https://{host}"))
+    return origin == settings.origin
+
+
 def client_ip(request, settings):
     peer = request.remote
     if settings.trusted_proxy and peer == settings.trusted_proxy:

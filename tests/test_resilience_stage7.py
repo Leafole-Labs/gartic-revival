@@ -81,9 +81,12 @@ class ResilienceStage7(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError):
                 Settings(self.root / "x.db", origin=origin, production=True)
         with self.assertRaises(ValueError):
-            Settings(self.root / "x.db", host="0.0.0.0")
+            Settings(self.root / "x.db", host="192.168.1.10")
         with self.assertRaises(ValueError):
             Settings(self.root / "x.db", origin="http://example.test:8080")
+        self.assertEqual(Settings(self.root / "x.db", host="0.0.0.0").host, "0.0.0.0")
+        self.assertEqual(Settings(self.root / "x.db", host="0.0.0.0",
+                                  origin="http://192.168.1.10:8080").origin, "http://192.168.1.10:8080")
         with self.assertRaises(ValueError):
             Settings(STATIC / "proibido.db")
         with self.assertRaises(ValueError):
