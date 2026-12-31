@@ -1,6 +1,6 @@
 # Motor multiplayer • contrato v1
 
-**Etapa 5.** Estado final e resultados P14 (15 min, 10 salas × 8 participantes) em [STATUS_FINAL.md](STATUS_FINAL.md). Implementação em [engine.py](revival/engine.py), [rooms.py](revival/rooms.py) e [websocket.py](revival/websocket.py). O [contrato operacional](FUNCIONALIDADES.md) detalha as diferenças. Cada conexão conserva 128 recibos recentes. A reconexão restaura o quadro inteiro. O limite de saída usa timeout de escrita. A indisponibilidade de gravação no fechamento pausa o jogo até a recuperação. Silenciar é uma preferência local da aba.
+Implementação em [engine.py](revival/engine.py), [rooms.py](revival/rooms.py) e [websocket.py](revival/websocket.py). O [contrato operacional](FUNCIONALIDADES.md) detalha as diferenças. Cada conexão conserva 128 recibos recentes. A reconexão restaura o quadro inteiro. O limite de saída usa timeout de escrita. A indisponibilidade de gravação no fechamento pausa o jogo até a recuperação. Silenciar é uma preferência local da aba.
 
 A2 documenta Canvas, multiplayer e Ajax. A1–5 exibem campos de tema, dificuldade, meta, tempos, ferramentas, disponibilidade, senha e jogadores. I sugere turnos separados por intervalos. **Todo o protocolo, valores e regras abaixo são R**, inclusive WebSocket. Não existe partida salva para validar regras históricas.
 

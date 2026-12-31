@@ -22,7 +22,7 @@ small { display:block; font:12px/1.4 Arial; color:#606060; text-align:center; ma
 .avatar { float:right; width:90px; border:3px solid white; box-shadow:0 1px 3px #888 }
 #rank { display:flex; flex-wrap:wrap; gap:6px }
 #rank input { width:100px }
-.gallery canvas,#large,#mine canvas,#paper { display:block; background:white; border:1px solid #aaa; max-width:100%; height:auto; margin:8px auto }
+.gallery canvas,#large,#mine canvas,#trash canvas,#paper { display:block; background:white; border:1px solid #aaa; max-width:100%; height:auto; margin:8px auto }
 .gallery>.topics { grid-column:1/-1 }
 dialog .gallery { grid-template-columns:repeat(2,minmax(0,1fr)) }
 dialog dd,#log,#cases,#players { overflow-wrap:anywhere }
@@ -37,8 +37,8 @@ dialog dd,#log,#cases,#players { overflow-wrap:anywhere }
 #palette button { padding:3px; border:1px solid #aaa }
 #palette canvas { display:block }
 #palette button[aria-pressed=true] { outline:2px solid #00528a; z-index:1 }
-#mine { text-align:center }
-#mine>div,#cases form { padding:10px; border-bottom:1px dotted #999 }
+#mine,#trash { text-align:center }
+#mine>div,#trash>div,#cases form { padding:10px; border-bottom:1px dotted #999 }
 .counter b { display:inline-block; font-size:21px; background:linear-gradient(#003769,#004780 50%,#005691 51%); padding:2px 6px; margin-right:2px; border-radius:4px; box-shadow:inset 0 1px 3px #002545,0 1px #6cc2ff }
 .counter b:last-child { margin-right:8px }
 .tabs,.actions,.search,.topics { display:flex; align-items:center; gap:6px }
@@ -325,6 +325,7 @@ dt { font-weight:bold }
 .spectators-line { border-top:1px dotted #aaa; padding-top:4px; font-size:11px; color:#555 }
 .achievement-summary { font-weight:bold; color:#00528a }
 .achievement-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; padding:6px 0 }
+.achievement-grid>* { width:auto; min-width:0 }
 .achievement { border:1px solid #ccc; border-radius:5px; padding:8px; background:#f7f7f7; opacity:.78 }
 .achievement.unlocked { opacity:1; background:linear-gradient(#fff,#fff5d8); border-color:#d9a12b }
 .achievement h4 { margin:0 0 4px; font:bold 16px var(--din); color:#0069a7; text-transform:uppercase }

@@ -21,6 +21,7 @@ async def home_page(request):
 @routes.get("/jogar/{code}")
 @routes.get("/perfil/{login}")
 @routes.get("/meus-desenhos/")
+@routes.get("/lixeira/")
 @routes.get("/praticar/")
 @routes.get("/mural-jogo/")
 @routes.get("/rank/dia/")

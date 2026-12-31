@@ -3,7 +3,7 @@ import {front,sidebar,play,mural} from './home.js'
 import {pages} from './internal.js'
 import {init,fail,message,param,submit,me,emailEnabled,connectSocial,toast} from './client.js'
 import {account,tokenFlow,profile,report,moderation,recover} from './identity.js'
-import {gallery,ranking,mine,search,highlights} from './gallery.js'
+import {gallery,ranking,mine,trashPage,search,highlights} from './gallery.js'
 import {practice} from './paint.js'
 import {configure,lobby} from './lobby.js'
 import {friendsPage,friendsSummary,privacyPage,messagesPage} from './social.js'
@@ -14,7 +14,8 @@ import {spectatorPage} from './spectator.js'
 const path=location.pathname
 pages['/praticar/']=block('Praticar','<div id="studio"></div>')
 pages['/mural-jogo/']=mural(true,true)
-pages['/meus-desenhos/']=block('Meus desenhos','<div id="mine"></div>')
+pages['/meus-desenhos/']=block('Meus desenhos','<p><a href="/lixeira/">Abrir lixeira</a></p><div id="mine"></div>')
+pages['/lixeira/']=block('Lixeira','<div id="trash"></div>')
 pages['/rank/dia/']=block('Ranking','<div class="ranking"></div>')
 pages['/moderacao/']=block('Moderação','<div id="cases"></div>')
 pages['/amigos/']=block('Amigos','<div id="friends"></div>')
@@ -32,7 +33,7 @@ try { await init() } catch(error) {
 shell()
 document.body.classList.toggle('drawing-page',path.startsWith('/jogar/')||path==='/praticar/')
 if((path==='/moderacao/'&&me.role!=='moderator') || (path==='/admin/'&&me.role!=='moderator') ||
-   (['/meus-desenhos/','/amigos/','/mensagens/','/configuracoes/','/replays/'].includes(path)&&!me.role)){
+   (['/meus-desenhos/','/lixeira/','/amigos/','/mensagens/','/configuracoes/','/replays/'].includes(path)&&!me.role)){
   pages[path]=block('Acesso restrito', me.role?'Esta página exige permissão de moderação.':'Entre com uma conta confirmada para continuar.')
 }
 if(path.startsWith('/perfil/'))pages[path]=block('Perfil','Carregando perfil…')
@@ -96,8 +97,22 @@ document.addEventListener('click', e => {
 account()
 tokenFlow()
 window.addEventListener('hashchange',tokenFlow)
+const achievementQueue=[]
+let achievementToastTimer
+function notifyAchievement(item){
+  achievementQueue.push(item)
+  if(achievementToastTimer)return
+  const showNext=()=>{
+    const achievement=achievementQueue.shift()
+    if(!achievement){achievementToastTimer=null;return}
+    const detail=achievement.description?`${achievement.title} — ${achievement.description}`:achievement.title
+    toast('Conquista desbloqueada',detail||'Nova conquista')
+    achievementToastTimer=setTimeout(showNext,5000)
+  }
+  showNext()
+}
 connectSocial(event => {
-  if(event.kind==='achievement' && event.achievement)toast('Conquista desbloqueada',event.achievement.description)
+  if(event.kind==='achievement' && event.achievement)notifyAchievement(event.achievement)
   window.dispatchEvent(new CustomEvent('social',{detail:event}))
 })
 for(const form of document.querySelectorAll('.search'))submit(form,()=>search(form))
@@ -110,6 +125,7 @@ if($('#highlights'))jobs.push(highlights($('#highlights')))
 if($('#friendsSummary')&&me.role)jobs.push(friendsSummary())
 if($('#studio'))jobs.push(practice(param.get('id')))
 if($('#mine'))jobs.push(mine())
+if($('#trash'))jobs.push(trashPage())
 if($('#cases'))jobs.push(moderation())
 if(path==='/amigos/'&&me.role)jobs.push(friendsPage())
 if(path==='/mensagens/'&&me.role)jobs.push(messagesPage())

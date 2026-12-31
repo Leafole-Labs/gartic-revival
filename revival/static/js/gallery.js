@@ -163,7 +163,8 @@ export async function mine(page = 1) {
       ${!item.round ? `<a href="/praticar/?id=${item.id}">Abrir cópia</a>` : ''}
       ${item.post ? 'Publicado' : '<button type="button" class="gray" data-publish>Publicar</button>'}
       <p><button type="button" class="gray" data-export="png">Exportar PNG</button>
-      <button type="button" class="gray" data-export="jpeg">Exportar JPEG</button></p>`
+      <button type="button" class="gray" data-export="jpeg">Exportar JPEG</button>
+      <button type="button" class="gray" data-delete-drawing="${item.id}">Excluir</button></p>`
     root.append(div)
     const operations = (await api('drawings/' + item.id)).operations
     render(div.querySelector('canvas'), operations)
@@ -186,8 +187,53 @@ export async function mine(page = 1) {
       await api('posts', {drawing: item.id, title})
       await mine(page)
     })
+    const erase = div.querySelector('[data-delete-drawing]')
+    if (erase) erase.onclick = act(async () => {
+      if (!confirm('Mover este desenho para a lixeira? Se estiver publicado, também será retirado do mural.')) return
+      await api('drawings/' + item.id, {}, 'DELETE')
+      await mine(rows.length === 1 && page > 1 ? page - 1 : page)
+    })
   }
   pager(root, page, hasMore, mine)
+}
+
+export async function trashPage(page = 1) {
+  const {rows, hasMore} = await api('trash/drawings?page=' + page)
+  const root = $('#trash')
+  root.innerHTML = rows.length ? '' : 'A lixeira está vazia.'
+  for (const item of rows) {
+    const div = document.createElement('div')
+    div.dataset.trashDrawing = String(item.id)
+    const postNote = item.previousPostState === 'visible'
+      ? 'Publicação associada: será restaurada no mural.'
+      : (item.post ? 'Publicação associada: permanecerá retirada/oculta.' : '')
+    div.innerHTML = `<p>Excluído em ${esc(date(item.deletedAt))} • ${esc(item.title || 'Desenho livre')}</p>
+      <canvas width="240" height="180"></canvas>
+      ${postNote ? `<p><small>${esc(postNote)}</small></p>` : ''}
+      <p><button type="button" class="orange" data-restore-drawing="${item.id}">Restaurar</button>
+      <button type="button" class="gray" data-purge-drawing="${item.id}">Excluir de vez</button></p>`
+    root.append(div)
+    try {
+      const data = await api('trash/drawings/' + item.id)
+      render(div.querySelector('canvas'), data.operations)
+    } catch (error) {
+      if (error.status !== 404) throw error
+      div.remove()
+      continue
+    }
+    const restore = div.querySelector('[data-restore-drawing]')
+    restore.onclick = act(async () => {
+      await api('trash/drawings/' + item.id + '/restore', {})
+      await trashPage(rows.length === 1 && page > 1 ? page - 1 : page)
+    })
+    const purge = div.querySelector('[data-purge-drawing]')
+    purge.onclick = act(async () => {
+      if (!confirm('Excluir este desenho definitivamente? Esta ação não pode ser desfeita.')) return
+      await api('trash/drawings/' + item.id, {}, 'DELETE')
+      await trashPage(rows.length === 1 && page > 1 ? page - 1 : page)
+    })
+  }
+  pager(root, page, hasMore, trashPage)
 }
 
 export async function ranking(root, compact = false) {

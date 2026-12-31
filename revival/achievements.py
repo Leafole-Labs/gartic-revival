@@ -61,12 +61,12 @@ async def evaluate(service, uids, notify=True):
 
 
 async def backfill(service):
-    rows = await service.db.query("""SELECT u.id FROM users u JOIN principals p ON p.id=u.id
-        WHERE u.status='active' AND p.nickKey!?""", (system.NICK_KEY,))
-    uids = [row[0] for row in rows]
-    if not uids:
-        return {}
     try:
+        rows = await service.db.query("""SELECT u.id FROM users u JOIN principals p ON p.id=u.id
+            WHERE u.status='active' AND p.nickKey<>?""", (system.NICK_KEY,))
+        uids = [row[0] for row in rows]
+        if not uids:
+            return {}
         return await evaluate(service, uids, notify=False)
     except Exception as exc:
         log("achievement_backfill_failed", kind=type(exc).__name__)

@@ -86,11 +86,11 @@ async def lifecycle(app):
     service = app[SERVICES]
     async with service.db:
         await service.cleanup()
-        try:
-            await seasons.ensure_seasons(service)
-            await achievements.backfill(service)
-        except Exception as exc:
-            log("startup_jobs_failed", kind=type(exc).__name__)
+        for job, runner in (("seasons", seasons.ensure_seasons), ("achievements", achievements.backfill)):
+            try:
+                await runner(service)
+            except Exception as exc:
+                log("startup_jobs_failed", job=job, kind=type(exc).__name__)
         task = asyncio.create_task(maintenance(service))
         ticker = asyncio.create_task(timers(service))
         log("started", origin=service.settings.origin)

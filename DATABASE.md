@@ -1,6 +1,13 @@
-# SQLite • modelo lógico e físico (atualizado para a versão 0.8.1 / schema 7)
+# SQLite • modelo lógico e físico (atualizado para a versão 0.8.1 / schema 8)
 
-**Estado atual (0.8.1):** schema **7**, **38 tabelas**, 809 termos (808 ativos) e 14 conquistas seed. As migrações 003 (Minecraft), 004 (amigos, bloqueios, curtidas, DMs, privacidade, auditoria e evidências), 005 (conta reservada SISTEMA), 006 (paleta, replays/eventos, conquistas, temporadas e `users.canRestore`) e **007** (metadados/contexto e imutabilidade de `report_evidence`) foram validadas em bancos temporários e preservam os dados existentes. O banco principal do projeto não foi alterado neste ciclo; as migrações pendentes (até a 007) são aplicadas com backup automático no próximo reinício autorizado.
+**Estado atual (0.8.1):** schema **8**, **38 tabelas**, 809 termos (808 ativos) e 14 conquistas seed. As migrações 003 (Minecraft), 004 (amigos, bloqueios, curtidas, DMs, privacidade, auditoria e evidências), 005 (conta reservada SISTEMA), 006 (paleta, replays/eventos, conquistas, temporadas e `users.canRestore`), **007** (metadados/contexto e imutabilidade de `report_evidence`) e **008** (lixeira de desenhos) preservam os dados existentes e são aplicadas com backup automático antes da atualização.
+
+## Migração 008 (lixeira de desenhos)
+
+- `drawings.purgedAt INTEGER`: marca exclusão definitiva; o conteúdo (`operations`) é esvaziado (`[]`) e `preview` fica nulo quando a linha precisa permanecer por referência de publicação. Sem publicação associada, a linha é removida fisicamente na exclusão definitiva.
+- `drawings.trashPostState TEXT CHECK(...)`: guarda o estado da publicação no instante em que o desenho foi movido para a lixeira (`visible`, `withdrawn`, `hidden` ou `NULL` sem publicação); permite restaurar a publicação visível sem sobrescrever publicações já retiradas/ocultas.
+- `ix_drawings_trash_author` (parcial): índice para listar a lixeira do autor (`removedAt IS NOT NULL AND purgedAt IS NULL`).
+- Backfill de linhas já existentes com `removedAt` preenchido: `trashPostState` recebe o estado atual da publicação associada, quando houver; nenhum conteúdo é recriado.
 
 ## Migração 007 (0.8.1)
 

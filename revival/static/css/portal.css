@@ -17,16 +17,16 @@ input::placeholder { font-style:italic; color:#888 }
 .home .blue { border-top:1px solid #0090c7 }
 .internal .blue { background:linear-gradient(#007cce,#005d9b); position:sticky; top:0 }
 .internal header { display:contents }
-.blue .wrap { min-height:45px }
+.blue .wrap { min-height:45px; flex-wrap:wrap }
 .blue a,.blue summary,.bar a,footer a,footer button { color:white }
-nav,.tools { display:flex; align-items:center; font:bold 15px var(--din); text-transform:uppercase; text-align:center; text-shadow:0 1px #003865 }
-nav>a,nav summary,.tools>a,.tools summary { display:block; cursor:pointer; line-height:45px; padding:0 12px; min-width:94px; border-right:1px solid #003b7866; box-shadow:1px 0 #ffffff22 }
+nav,.tools { display:flex; align-items:center; flex-shrink:0; font:bold 15px var(--din); text-transform:uppercase; text-align:center; text-shadow:0 1px #003865 }
+nav>a,nav summary,.tools>a,.tools summary { display:block; cursor:pointer; line-height:45px; padding:0 12px; min-width:94px; white-space:nowrap; border-right:1px solid #003b7866; box-shadow:1px 0 #ffffff22 }
 summary { list-style:none }
 nav>a:hover,nav summary:hover,details[open] summary,.tools>a:hover,.tools summary:hover { text-decoration:none; background:#003a7088; color:#ffde60 }
 .tools summary,.tools>a { color:#ffcd22; min-width:40px }
 .tools details:first-child summary span { display:block; transform:rotate(-45deg); font:26px/40px Arial; color:white }
 .internal nav { background:#00498f; border-radius:5px; box-shadow:0 1px #51a7d8; font-size:14px }
-.internal nav>a,.internal nav summary { min-width:0; line-height:28px; padding:0 14px }
+.internal nav>a,.internal nav summary { min-width:0; line-height:28px; padding:0 9px }
 .internal .tools { font-size:14px }
 details { position:relative }
 .popup { position:absolute; left:0; z-index:6; top:100%; min-width:182px; background:linear-gradient(white,#e6e6e6); box-shadow:0 3px 8px #0006; border:1px solid #aaa; border-radius:0 0 5px 5px; color:#333; padding:6px; text-transform:none; text-shadow:none; text-align:left; font:13px Arial }

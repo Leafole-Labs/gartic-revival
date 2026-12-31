@@ -129,7 +129,7 @@ async def save(c, d):
 
     def store(db):
         count, size = db.execute("""SELECT count(*),coalesce(sum(length(operations)),0)
-            FROM drawings WHERE author=? AND round IS NULL""", (c.uid,)).fetchone()
+            FROM drawings WHERE author=? AND round IS NULL AND removedAt IS NULL""", (c.uid,)).fetchone()
         require(count < 100 and size + len(data) <= 16777216, "Limite de 100 desenhos ou 16 MiB")
         return db.execute("""INSERT INTO drawings(author,operations,revision,createdAt,updatedAt)
             VALUES(?,?,1,?,?)""", (c.uid, data, now(), now())).lastrowid
@@ -161,6 +161,104 @@ async def game_drawings(c, d, number):
     return {"game": game_id, "drawings": [
         {"round": row["round"], "ordinal": row["ordinal"], "word": row["word"],
          "replay": row["replay"], "operations": json.loads(row["operations"])} for row in rows]}
+
+
+@endpoint("DELETE", "/drawings/{number}", "user")
+async def delete_drawing(c, d, number):
+    limit(c.s, ("drawing-delete", c.uid), 60, 60)
+    did = integer(number)
+    stamp = now()
+
+    def remove(db):
+        row = db.execute("""SELECT d.id,p.id,p.state FROM drawings d
+            LEFT JOIN mural_posts p ON p.drawing=d.id
+            WHERE d.id=? AND d.author=? AND d.removedAt IS NULL AND d.purgedAt IS NULL""",
+            (did, c.uid)).fetchone()
+        require(row, "Desenho não encontrado.", 404)
+        previous_post_state = row[2] if row[1] is not None else None
+        db.execute("""UPDATE drawings SET removedAt=?,trashPostState=?,updatedAt=?
+            WHERE id=? AND removedAt IS NULL""", (stamp, previous_post_state, stamp, did))
+        db.execute("""UPDATE mural_posts SET state='withdrawn',updatedAt=?
+            WHERE drawing=? AND state='visible'""", (stamp, did))
+
+    await c.db.write(remove)
+    return {"deleted": True, "id": did, "trashed": True}
+
+
+@endpoint("GET", "/trash/drawings", "user")
+async def trash_drawings(c, d):
+    rows = await c.rows("""SELECT d.id,d.createdAt,d.removedAt deletedAt,d.round,
+        coalesce(p.title,gr.termSnapshot,'Desenho livre') title,
+        p.id post,p.state postState,d.trashPostState previousPostState
+        FROM drawings d LEFT JOIN mural_posts p ON p.drawing=d.id
+        LEFT JOIN game_rounds gr ON gr.id=d.round
+        WHERE d.author=? AND d.removedAt IS NOT NULL AND d.purgedAt IS NULL
+        ORDER BY d.removedAt DESC,d.id DESC LIMIT 21 OFFSET ?""", c.uid, offset(d))
+    return page_result(rows)
+
+
+@endpoint("GET", "/trash/drawings/{number}", "user")
+async def trash_drawing(c, d, number):
+    did = integer(number)
+    row = await c.one("""SELECT d.operations,d.removedAt deletedAt,d.round,
+        coalesce(p.title,gr.termSnapshot,'Desenho livre') title,
+        p.id post,p.state postState,d.trashPostState previousPostState
+        FROM drawings d LEFT JOIN mural_posts p ON p.drawing=d.id
+        LEFT JOIN game_rounds gr ON gr.id=d.round
+        WHERE d.id=? AND d.author=? AND d.removedAt IS NOT NULL AND d.purgedAt IS NULL""",
+        did, c.uid)
+    return dict(row, operations=json.loads(row["operations"]))
+
+
+@endpoint("POST", "/trash/drawings/{number}/restore", "user")
+async def restore_drawing(c, d, number):
+    limit(c.s, ("drawing-trash", c.uid), 60, 60)
+    did = integer(number)
+    stamp = now()
+
+    def restore(db):
+        row = db.execute("""SELECT d.trashPostState,p.id,p.state FROM drawings d
+            LEFT JOIN mural_posts p ON p.drawing=d.id
+            WHERE d.id=? AND d.author=? AND d.removedAt IS NOT NULL AND d.purgedAt IS NULL""",
+            (did, c.uid)).fetchone()
+        require(row, "Desenho não encontrado na lixeira.", 404)
+        previous_post_state, post_id, post_state = row
+        db.execute("""UPDATE drawings SET removedAt=NULL,trashPostState=NULL,updatedAt=?,
+            revision=revision+1 WHERE id=? AND removedAt IS NOT NULL AND purgedAt IS NULL""",
+            (stamp, did))
+        if post_id is not None and previous_post_state == "visible" and post_state == "withdrawn":
+            db.execute("UPDATE mural_posts SET state='visible',updatedAt=? WHERE id=?",
+                       (stamp, post_id))
+        return did
+
+    await c.db.write(restore)
+    return {"restored": True, "id": did}
+
+
+@endpoint("DELETE", "/trash/drawings/{number}", "user")
+async def purge_drawing(c, d, number):
+    limit(c.s, ("drawing-trash", c.uid), 60, 60)
+    did = integer(number)
+    stamp = now()
+
+    def purge(db):
+        row = db.execute("""SELECT p.id FROM drawings d
+            LEFT JOIN mural_posts p ON p.drawing=d.id
+            WHERE d.id=? AND d.author=? AND d.removedAt IS NOT NULL AND d.purgedAt IS NULL""",
+            (did, c.uid)).fetchone()
+        require(row, "Desenho não encontrado na lixeira.", 404)
+        if row[0] is None:
+            db.execute("""DELETE FROM drawings WHERE id=? AND author=?
+                AND removedAt IS NOT NULL AND purgedAt IS NULL""", (did, c.uid))
+        else:
+            db.execute("""UPDATE drawings SET operations=?,preview=NULL,purgedAt=?,
+                updatedAt=?,revision=revision+1 WHERE id=?""", (b"[]", stamp, stamp, did))
+            db.execute("""UPDATE mural_posts SET state='withdrawn',updatedAt=?
+                WHERE id=? AND state='visible'""", (stamp, row[0]))
+        return did
+
+    await c.db.write(purge)
+    return {"deleted": True, "id": did}
 
 
 @endpoint("GET", "/drawings/{number}")

@@ -37,7 +37,7 @@ export function shell() {
         ${home ? '<a href="/">Home</a>' : ''}
         <a href="/cadastro/">Cadastro</a>
         ${menu('Jogo', ['Aprenda','Regras','Criar Sala','Rank do Dia (Pontos)'].map(later).join('') + '<a href="/temporadas/">Temporadas</a>')}
-        ${menu('Desenhos', later('Criar Novo') + '<a href="/meus-desenhos/">Meus desenhos</a><a href="/replays/">Meus replays</a><a href="/mural-jogo/">Mural do Jogo</a><a href="/destaques/">Destaques do Dia</a>')}
+        ${menu('Desenhos', later('Criar Novo') + '<a href="/meus-desenhos/">Meus desenhos</a><a href="/lixeira/">Lixeira</a><a href="/replays/">Meus replays</a><a href="/mural-jogo/">Mural do Jogo</a><a href="/destaques/">Destaques do Dia</a>')}
         <a href="/amigos/">Amigos <span id="friendBadge" class="nav-badge" hidden></span></a>
         <a href="/mensagens/">Mensagens <span id="msgBadge" class="nav-badge" hidden></span></a>
         <a href="/contato/">Contato</a>

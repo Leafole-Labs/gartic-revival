@@ -2,7 +2,7 @@
 
 **Etapa 5; atualizado nas versões 0.7, 0.8.0 e 0.8.1.** O contrato efetivamente implementado está em [FUNCIONALIDADES.md](FUNCIONALIDADES.md), incluindo a caixa local, os nomes de eventos, as rotas disponíveis e a paginação por página. O restante deste documento preserva a proposta inicial. Em especial, os recursos sociais adicionais da 0.7, o editor 2.0/replays/espectador/gamificação da 0.8 e as evidências imutáveis/contexto de denúncias da 0.8.1 foram integrados ao mesmo monólito; o cursor opaco e os recibos gerais de idempotência HTTP continuam não entregues.
 
-Todas as escolhas são R. A2 cita Ajax e Canvas. O revival preserva Canvas e propõe WebSocket para a sessão de jogo. Nada instalado nesta etapa. **Estado final (Etapa 8):** implementação, decisões operacionais (`REVIVAL_TRUSTED_PROXY`, bloqueio de convidados), limites observados e riscos estão em [STATUS_FINAL.md](STATUS_FINAL.md).
+Todas as escolhas são R. A2 cita Ajax e Canvas. O revival preserva Canvas e usa WebSocket para a sessão de jogo. O estado operacional atual e as instruções de instalação estão em [README.md](README.md); o contrato funcional está em [FUNCIONALIDADES.md](FUNCIONALIDADES.md).
 
 ## Componentes
 
@@ -13,7 +13,6 @@ Todas as escolhas são R. A2 cita Ajax e Canvas. O revival preserva Canvas e pro
 |argon2-cffi|Argon2id para senhas de conta e sala, parâmetros incorporados ao hash, verificação fora do laço|
 |Pillow|Decodificar e regravar uploads e gerar miniaturas locais, sem confiar no MIME enviado|
 |HTML, CSS e módulos JavaScript nativos|Estrutura sem build, formulários, Fetch, Canvas 2D, Pointer Events e WebSocket nativos|
-|unittest e cliente de teste do aiohttp|Testes do domínio e integração sem servidor externo. Verificação adicional em navegadores reais|
 
 ```mermaid
 flowchart LR
@@ -59,7 +58,7 @@ Fluxo de restauração: requisição admin (`canRestore`) → validação de nom
 
 ## Contrato HTTP v1
 
-Páginas em [F01–F16](ESPECIFICACAO.md). Recursos abaixo sob /api/v1. GET consulta, POST cria ou dispara ação, PATCH edita com revisão esperada, DELETE revoga ou retira. Nomes entre chaves são parâmetros. Respostas JSON com dados e próximo cursor opaco, ou erro com código estável, campos e identificador de solicitação. Datas externas UTC ISO 8601. Criação 201, sucesso 200 ou 204, entrada inválida 400, sessão ausente 401, proibição 403, oculto 404, conflito 409, tamanho 413, limite 429 e indisponibilidade 503.
+Páginas e recursos abaixo sob /api/v1. GET consulta, POST cria ou dispara ação, PATCH edita com revisão esperada, DELETE revoga ou retira. Nomes entre chaves são parâmetros. Respostas JSON com dados e próximo cursor opaco, ou erro com código estável, campos e identificador de solicitação. Datas externas UTC ISO 8601. Criação 201, sucesso 200 ou 204, entrada inválida 400, sessão ausente 401, proibição 403, oculto 404, conflito 409, tamanho 413, limite 429 e indisponibilidade 503.
 
 |Grupo|Operações previstas|
 |---|---|
@@ -96,7 +95,7 @@ Eventos comuns recebem sequência pública contígua por sala. Recibos e segredo
 
 ## Atualização 0.7 — arquitetura efetivamente implementada
 
-A proposta histórica acima permanece como referência, mas o sistema atual está na versão 0.8.1, schema 7 (38 tabelas), e incorpora os componentes reais descritos nas seções 0.7/0.8/0.8.1 e abaixo:
+A proposta histórica acima permanece como referência, mas o sistema atual está na versão 0.8.1, schema 8 (38 tabelas), e incorpora os componentes reais descritos nas seções 0.7/0.8/0.8.1 e abaixo:
 
 - **`revival/social.py`:** endpoints de amigos/solicitações, presença, bloqueios, privacidade, mensagens privadas, lista de conversas, permissões e contadores. Toda escrita composta (solicitação concorrente, bloqueio com limpeza de relações/curtidas, envio de DM) ocorre no escritor serial SQLite com `BEGIN IMMEDIATE`.
 - **`revival/admin.py`:** setup atômico (`POST /api/v1/setup`), dashboard (`/admin/overview`), usuários/sanções, casos/denúncias, ações de moderação, evidência privada por caso e auditoria (`admin_audit`). Acesso administrativo usa o papel existente `moderator`, verificado no servidor em `endpoint(..., "mod")` e na rota HTML `/admin/`.
@@ -106,5 +105,6 @@ A proposta histórica acima permanece como referência, mas o sistema atual est�
 - **Persistência e integridade:** migrações `004.sql` e `005.sql` incrementais; a 005 cria a conta reservada `SISTEMA` usada por `revival/system.py` para DMs automáticas de decisões de denúncias, com proteção contra uso/alteração e realtime via WebSocket social; `friendships` reconstruída preservando linhas para incluir `declined`; novas tabelas `blocks`, `post_likes`, `direct_messages`, `user_privacy`, `admin_audit`, `report_evidence`; backfill de privacidade para usuários existentes. Backup automático antes da migração; `verify()` valida integridade/FKs.
 - **Frontend:** módulos nativos `social.js` (amigos, mensagens, privacidade, resumo da home), `admin.js` (dashboard, relatórios, usuários, auditoria, evidência), `setup.js`; `client.js` mantém sessão/CSRF/cache de API e abre o WebSocket social com reconexão e atualização de badges; `layout.js` adiciona Amigos/Mensagens/links legais; `home.js` adiciona Destaques da Semana e resumo de amigos; `gallery.js` mantém cartões acessíveis e modal com curtidas/comentários; `identity.js` integra área de amigos no perfil.
 - **Páginas estáticas:** `setup.html`, `terms.html`, `privacy.html` e `css/legal.css` seguem a identidade visual existente via `portal.css`/`blocks.css`; não há build, framework ou CDN.
-- **Operação:** dados continuam em SQLite local; SMTP opcional e caixa local permanecem como antes; logs JSON não registram senhas, tokens, palavras secretas nem DMs. O banco principal recebe as migrações pendentes (atualmente até 007) ao reiniciar o servidor, com backup automático.
+- **Operação:** dados continuam em SQLite local; SMTP opcional e caixa local permanecem como antes; logs JSON não registram senhas, tokens, palavras secretas nem DMs. O banco principal recebe as migrações pendentes (atualmente até 008) ao reiniciar o servidor, com backup automático.
+- **Lixeira de desenhos (migração 008):** exclusão em Meus Desenhos marca `removedAt`, guarda `trashPostState` e retira a publicação visível; `/lixeira/` lista os desenhos do autor (`removedAt IS NOT NULL AND purgedAt IS NULL`) e permite restaurar (limpando `removedAt` e reexibindo a publicação que estava visível) ou excluir definitivamente (remove a linha sem publicação ou anula `operations` e marca `purgedAt` quando há publicação/histórico referenciado).
 - **Evidências de denúncias (0.8.1):** `revival/evidence.py` captura snapshot imutável e contexto limitado na transação do caso; `report_evidence` tem autor/data original/contexto e triggers de imutabilidade; `admin.py` expõe detalhe/contexto auditados e `admin.js` renderiza `CONTEÚDO DENUNCIADO` separado da justificativa, com estados e escape XSS.
