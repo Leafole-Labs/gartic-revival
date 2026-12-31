@@ -99,9 +99,17 @@ article>.search { background:linear-gradient(#fff,#dadada); border:1px solid #aa
 .terms { text-align:left; max-height:140px; overflow:auto; background:white; margin:18px auto; width:90% }
 .accept { display:block; margin:12px 0 }
 .text { line-height:1.6; padding:0 10px }
+.about p { margin:8px 0 }
+.about-lead { font-size:15px; line-height:1.65; padding:12px 14px; margin:4px 0 16px; border-left:4px solid #007abb; border-radius:0 5px 5px 0; background:linear-gradient(#fff,#eef7fc); color:#333 }
+.about-features { list-style:none; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:0; margin:12px 0 }
+.about-features li { padding:8px 10px; background:#fff; border:1px solid #c9d7e0; border-left:4px solid #007abb; border-radius:4px; line-height:1.45 }
+.about-features b { display:block; margin-bottom:2px; color:#00528a; font:bold 15px var(--din); text-transform:uppercase }
+.about-note { padding:10px 12px; margin:12px 0 0; background:#fff8e4; border:1px dotted #b78a2a; border-radius:4px }
 .topics { justify-content:center; flex-wrap:wrap }
 .topics a { font-size:19px; padding:10px 15px; background:linear-gradient(#ffbb0f,#ff9009); border:1px solid #e28208; border-radius:3px; color:#6d3e04 }
 .topics a:hover { background:#ffce25 }
+.about-topics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px }
+.about-topics a { text-align:center }
 @media(min-width:1066px) {
   aside:has(#play) .content { padding:20px 16px 14px }
   aside .tabs input { height:32px; margin:0 0 8px; width:120px }
@@ -129,6 +137,7 @@ dt { font-weight:bold }
   .gallery.game { grid-template-columns:repeat(3,1fr) }
   .internal header .blue { position:relative }
 }
+@media(max-width:520px) { .about-features { grid-template-columns:1fr } .about-topics { grid-template-columns:repeat(2,minmax(0,1fr)) } }
 @media(max-width:799px) {
   main.wrap { display:block; padding-top:10px }
   main article, main aside { width:100% }
