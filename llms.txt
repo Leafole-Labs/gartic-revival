@@ -1,4 +1,4 @@
-# Re:Art 0.7.0
+# Re:Art 0.8.1
 
 > Portal local de desenho e adivinhação inspirado no Gartic, implementado como monólito Python/SQLite com frontend HTML/CSS/JavaScript sem build. É um projeto independente e não tem ligação com o Gartic da onrizon. Repositório: https://github.com/Leafole-Labs/gartic-revival
 
@@ -6,7 +6,7 @@
 
 - Linguagem/backend: Python 3.12+, aiohttp 3.14.5, SQLite (WAL, chaves estrangeiras, escritor serial), argon2-cffi 25.1.0, Pillow 13.0.0.
 - Frontend: HTML, CSS e módulos JavaScript nativos (`revival/static/`), Canvas 2D, Pointer Events, Fetch e WebSocket. Sem framework, CDN ou build.
-- Banco: SQLite obrigatório em `data/revival.sqlite3` por padrão; schema atual 5, 32 tabelas, 809 termos (808 ativos) em 26 temas. Migrações em `revival/migrations/001.sql`, `001.txt`, `002.sql`, `003.sql` (003 ajusta o tema Minecraft), `004.sql` (amizades/declined, bloqueios, curtidas, comentários/DMs, privacidade, auditoria e evidências) e `005.sql` (conta reservada SISTEMA).
+- Banco: SQLite obrigatório em `data/revival.sqlite3` por padrão; schema atual **7**, **38 tabelas**, 809 termos (808 ativos) em 26 temas e 14 conquistas seed. Migrações em `revival/migrations/001.sql`, `001.txt`, `002.sql`, `003.sql` (003 ajusta o tema Minecraft), `004.sql` (amizades/declined, bloqueios, curtidas, comentários/DMs, privacidade, auditoria e evidências), `005.sql` (conta reservada SISTEMA), `006.sql` (paleta por usuário, replays/eventos, conquistas, temporadas e `users.canRestore`) e `007.sql` (metadados/contexto e triggers de imutabilidade de `report_evidence`, incluindo tipo `room`). O banco principal não foi alterado neste ciclo; migrações pendentes até 007 aplicam com backup automático no próximo reinício autorizado.
 - Sem serviço externo obrigatório. SMTP é opcional para recuperação de senha; o padrão é caixa local de arquivos.
 - Dados locais/ignorados pelo Git: `.venv/`, `data/`, `Web archive/`, `.env`, `__pycache__/`, arquivos `.sqlite*`/`.db*`/`.lock`.
 
@@ -16,7 +16,9 @@
 .
 ├── llms.txt                      # este guia para LLMs
 ├── README.md                     # instalação, operação e contratos preservados
-├── STATUS_FINAL.md               # estado consolidado da versão 0.7.0
+├── STATUS_FINAL.md               # estado consolidado da versão 0.8.1
+├── RELATORIO_0_8.md              # relatório técnico da versão 0.8.0
+├── RELATORIO_0_8_1.md            # relatório técnico da versão 0.8.1
 ├── ROADMAP.md                    # etapas, critérios e matriz P01–P14
 ├── FUNCIONALIDADES.md            # contrato funcional/API/WebSocket vigente
 ├── INTEGRACAO.md                 # relatório da Etapa 6
@@ -35,7 +37,7 @@
 ├── run.sh                        # atalho Linux/macOS equivalente (exec)
 ├── run.command                   # atalho macOS para duplo clique (chama run.sh)
 ├── revival/                      # aplicação
-│   ├── __init__.py               # VERSION = "0.7.0"
+│   ├── __init__.py               # VERSION = "0.8.1"
 │   ├── __main__.py               # CLI: servidor, backup, restore, moderator
 │   ├── app.py                    # criação do app, middleware, ciclo de vida
 │   ├── services.py               # serviços compartilhados, desconexão e limpeza
@@ -55,8 +57,15 @@
 │   ├── rooms.py                  # salas, admissão, senha, kick, arquivamento
 │   ├── engine.py                 # motor de partidas e pontuação
 │   ├── websocket.py              # /ws/v1, sync, recibos, heartbeat, limites
-│   ├── drawing.py                # validação de traços e limites do quadro
-│   ├── community.py              # ranking, perfis, murais, busca, casos/moderação
+│   ├── drawing.py                # validação mista (traço legado/objeto: forma, camada, hex)
+│   ├── palette.py                # paleta favorita persistente por conta (GET/PUT/PATCH/DELETE /palette)
+│   ├── replays.py                # replays privados, compartilhamento por token e payload público
+│   ├── achievements.py           # catálogo extensível por métrica/limiar, desbloqueio e notificação
+│   ├── seasons.py                # temporadas weekly/monthly UTC, fechamento e ranking derivado
+│   ├── backups.py                # backup/download/remoção/restauração admin e canRestore
+│   ├── evidence.py               # captura imutável, contexto limitado e análise de denúncias (0.8.1)
+│   ├── static_cache.py           # ETag/Last-Modified/304/fingerprint de ativos e MIME
+│   ├── community.py              # ranking, perfis, murais, busca, conquistas no perfil, casos/moderação
 │   └── static/
 │       ├── index.html            # shell do portal (SPA)
 │       ├── diagnostic.html       # página /diagnostico/
@@ -70,11 +79,16 @@
 │       ├── js/internal.js        # Sobre, Contato, Cadastro, Destaques
 │       ├── js/identity.js        # login, cadastro, perfil, recuperação, moderação
 │       ├── js/lobby.js           # listagem/filtros/info/criação de salas
-│       ├── js/paint.js           # editor Canvas (prática e partida)
-│       ├── js/game.js            # WebSocket da partida, chat, placar, reconexão
+│       ├── js/paint.js           # editor Canvas 2.0 (camadas, formas, paleta favorita)
+│       ├── js/game.js            # WebSocket da partida, chat, placar, reconexão com jitter
+│       ├── js/replay.js          # player determinístico, checkpoints, timeline e velocidade
+│       ├── js/replay-page.js     # página pública /replay/{token}
+│       ├── js/spectator.js       # modo espectador /assistir/{code}
+│       ├── js/gamification.js    # páginas /conquistas/, /temporadas/ e /replays/
 │       ├── js/gallery.js         # murais, meus desenhos, ranking, busca
+│       ├── replay.html           # shell da página pública de replay
 │       └── img/                  # logoHome2x.png, logoGtc10.png, icon_foto_fechar.png
-├── tests/                        # 81 testes unittest (temporários, sem banco principal), incluindo test_social_stage9.py, test_admin_stage9.py e test_system_messages.py
+├── tests/                        # 97 testes unittest com -W error (temporários, sem banco principal)
 │   ├── test_database.py          # schema, migração, rollback, trava, backup
 │   ├── test_server.py            # rotas, erros, cookies, WS, limites, layout
 │   ├── test_features.py          # conta, salas, mural, partida, paginação
@@ -86,8 +100,16 @@
 │   ├── test_ranking_stage7.py    # fronteiras UTC, tema/agregado, void
 │   ├── test_fuzz_stage7.py       # payloads e parâmetros inválidos
 │   ├── test_resilience_stage7.py # config, corrupção, .env, proxy confiável
-│   └── test_email_stage8.py      # .env, SMTP STARTTLS/SSL, falha, modo local
+│   ├── test_email_stage8.py      # .env, SMTP STARTTLS/SSL, falha, modo local
+│   ├── test_stage08_editor_replay.py   # paleta, camadas/formas, replay/compartilhamento/interrupção
+│   ├── test_stage08_spectator.py       # entrada/limites/isolamento/reconexão/pós-partida
+│   ├── test_stage08_gamification.py    # conquistas, concorrência, temporadas/ranking/histórico
+│   ├── test_stage08_admin_cache.py     # cache, backup/restauração/permissão/rollback/migração 006
+│   └── test_stage08_1_report_context.py# evidências imutáveis, estados, contexto, permissões, migração 007
 └── validacao/                    # scripts e evidências de validação
+    ├── versao_0_8.py             # editor 2.0, replay, espectador, conquistas, temporadas, reconexão e backup (Chrome/Edge)
+    ├── denuncias_0_8_1.py        # conteúdo denunciado, evidências, estados, contexto, XSS e ações (Chrome/Edge)
+    ├── social_0_7.py             # setup/social/DMs/admin/SISTEMA (Chrome/Edge)
     ├── funcional.py              # fluxo funcional Playwright (Chrome/Edge)
     ├── navegador.py              # 30 layouts (5 rotas × 6 larguras)
     ├── compatibilidade.py        # teclado, modal, XSS, ranking, privacidade/e-mail
@@ -110,6 +132,14 @@ Diretórios locais não versionados: `.venv/` (ambiente Python), `data/` (banco,
 - **Partida:** WebSocket `/ws/v1`, estados `waiting → countdown → drawing → interval → result/waiting` e pausa `saving`; 8 jogadores comuns, até 12; 5 ciclos ou meta; pontuação `10 + floor(10 × restante/duração)` (10–20) ao adivinhador e 5 ao artista por acerto; palavra só ao desenhista e revelada em intervalo/resultado; chat e palpites normalizados; ferramentas básicas/completas; snapshot completo em reconexão; até 500 traços/20.000 pontos/512 KiB por rodada.
 - **Desenho:** Canvas 640×480, 20 cores, espessuras 2/4/8/16/32, lápis, borracha branca, **balde de tinta (`fill`, flood fill)**, desfazer/refazer/limpar no modo completo; prática livre salva em conta, exportação PNG na prática, exportação PNG/JPEG (640×480) em Meus Desenhos, reabertura de cópia e publicação. O balde também funciona em partidas (operação `fill`, registrada como `[color,0,[[x,y]]]`). Ao final da partida (fase `result`/espera seguinte), o botão **Revisar Desenhos** mostra somente os desenhos do próprio jogador naquela partida via `GET /api/v1/games/{id}/drawings`, cada um com botão **Salvar em Meus Desenhos** apenas para conta autenticada (cópia via `POST /api/v1/drawings`); convidado só revisa.
 - **Interface:** identidade histórica reconstruída, responsiva de 360 a 1366 px; sem propagandas externas, sem popup para `gartic.io`, sem menu “Nossos Apps”/“Nosso Canal”; cabeçalho com “GitHub do Projeto” para o repositório; rodapé com aviso legal “Esse é um projeto independente e não tem ligação com o Gartic da onrizon.”; sem copyright `Gartic.com.br`.
+- **Editor 2.0 (0.8):** camadas (criar/selecionar/renomear/ocultar/bloquear/reordenar/excluir; composição de camadas visíveis), formas linha/retângulo/retângulo cheio/círculo/círculo cheio/elipse com pré-visualização local sem envio definitivo, Pointer Events (mouse/toque), undo/redo e paleta personalizada persistente por conta (até 24 hex; adicionar/remover/reordenar). Formato legado `[cor,espessura,pontos]` permanece compatível; operações objeto `shape`/`stroke`/`layer` no mesmo JSON (limites: 1.000 entradas, 500 operações visuais, 200 comandos de camada, 20 mil pontos, 512 KiB).
+- **Replay (0.8):** eventos estruturados por rodada (`begin/points/end/fill/shape/layer/clear/undo/redo`) com sequência e `atMs`; persistência atômica no fechamento da rodada e replay parcial `interrupted` no abortamento; limites 2.000 eventos/1 MiB/8 KiB por payload. Player em `/replays/` e `/replay/{token}` com autoplay, pausa/continuação, reinício, velocidades 0,5x/1x/2x/4x, timeline reversível, progresso e checkpoints a cada 20 eventos. Compartilhamento só para replay `complete`, token opaco, revogação invalida link antigo; replay privado só para o autor; payload público sem IDs internos/sessão/chat/admin.
+- **Espectador (0.8):** `POST /api/v1/rooms/{code}/spectate` e `/assistir/{code}`; só sala pública com partida, senha se protegida, bloqueios e limite de 20; `Spectator` separado no servidor, não ocupa vaga, não recebe palavra secreta antes da revelação nem respostas privadas, comandos de desenho/palpite/chat/pronto são recusados; reconexão revalida sessão/bloqueio/sala pública; botão de entrar na próxima partida usa `join` normal somente após término (`finished=true`), com validação de capacidade/estado.
+- **Conquistas (0.8):** 14 conquistas seed em 4 categorias, catálogo `achievements` extensível por métrica/limiar, histórico `user_achievements` com PK idempotente e avaliação sob escritor serial, notificação social `achievement` + toast, perfil e `/conquistas/`; nenhuma rota de concessão no frontend; `SISTEMA` excluído; backfill no startup sem notificação.
+- **Temporadas (0.8):** `seasons` weekly (semana ISO UTC) e monthly (mês UTC) com histórico e estado active/closed; fechamento/inicialização transacional no startup e consultas (`ensure_seasons`), sem depender só de timers; ranking derivado de `scores`/`games` finalizados e classificados, excluindo interrompidos/anulados/suspensos/desativados; empates compartilham posição por `RANK()` sobre pontos, desempate por vitórias/partidas/nick; página `/temporadas/`; nenhuma rota de escrita de pontuação.
+- **Reconexão/cache/backup (0.8):** clientes social/partida/espectador com backoff exponencial base 500 ms, teto 15 s e jitter ±25%, indicador visual e recuperação por snapshot/quadro/estado; servidor revalida sessão/assento/bloqueios/sala pública. Estáticos com ETag SHA-256 forte, `Last-Modified`, 304, `Cache-Control public, max-age=0, must-revalidate` e `immutable` com `?v=<hash>` válido; HTML/API/download de backup `no-store`. `/admin/` ganhou backups (listar/criar/baixar/remover) e restauração com `canRestore` (permissão específica; setup e moderadores legados têm 1, promovidos pelo painel têm 0; concessão/revogação auditada), confirmação `RESTAURAR`, validação de integridade/FK/checksums/admin atual, backup de segurança, manutenção, fechamento de sockets e rollback em falha. Backups incluem apenas SQLite (não `.env`, caixa local, diretório de backups ou `Web archive/`).
+- **Validação/testes (0.8):** 93 testes `unittest` com `-W error` (0 falhas/erros); `validacao/versao_0_8.py` em Chrome e Edge; regressão `funcional.py` em Chrome; `compatibilidade.py` em Chrome/Edge; `social_0_7.py` em Chrome. Testes sempre em bancos/caixas/portas temporários. Limitações: queda abrupta no meio da rodada perde eventos em memória (replay reconciliado como interrompido sem eventos); restauração exige schema/checksums atuais e admin atual no backup; Firefox/Safari e toque físico não executados neste ciclo.
+- **Contexto e evidências de denúncias (0.8.1):** `POST /cases` (`kind='report'`) grava em `report_evidence`, na mesma transação, snapshot v2 imutável para DM, comentário, publicação (título + operações do desenho), mensagem de sala, usuário e sala, com autor/ID, data/hora original, tipo/objeto, captura e contexto limitado (até 2 mensagens anteriores e 2 posteriores em DM/sala) em coluna separada; `author`, `originalCreatedAt`, `context`, tipo `room` e triggers `BEFORE UPDATE/DELETE` vêm da migração 007. O painel `/admin/` mostra `CONTEÚDO DENUNCIADO` → informações da denúncia (justificativa separada) → denunciante → contexto adicional → ações, com estados `Disponível/Editado/Excluído/Indisponível`, blocos distintos de evidência preservada vs. conteúdo atual, autor/data/destinatário/conversa/publicação/sala, link contextual apropriado e escape XSS. `GET /admin/reports/{id}` retorna análise auditada (`view_evidence`, escopo analysis), `/admin/reports/{id}/evidence` preserva o formato anterior sem mensagens vizinhas, novo `/admin/reports/{id}/context` retorna apenas contexto limitado auditado (`scope=context`); somente moderador ativo, sem rota genérica de DMs. Casos antigos sem evidência ficam `Indisponível` sem backfill fictício; `reportType` legado é mantido e o tipo real fica em `evidenceKind`/`content.contentType`. Testes: **97 `unittest` com `-W error`** (novo `tests/test_stage08_1_report_context.py`) e `validacao/denuncias_0_8_1.py` em Chrome/Edge; `social_0_7.py` revalidado em Chrome. Limitações: DM/sala não têm API de edição/exclusão pelo usuário (estados exercitados por banco/ações), contexto é fixo em 2+2 sem paginação e evidências legadas sem snapshot não são recuperadas retroativamente.
 
 ## Executar localmente
 

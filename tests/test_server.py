@@ -45,7 +45,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         for path in ("/static/status.js", "/static/status.css", "/static/img/favicon.png", "/health"):
             self.assertEqual((await self.client.get(path)).status, 200)
         r = await self.client.get("/api/v1/diagnostics")
-        self.assertEqual(await r.json(), {"schema": 5, "journal": "wal", "foreignKeys": True})
+        self.assertEqual(await r.json(), {"schema": 7, "journal": "wal", "foreignKeys": True})
 
     async def test_portal_routes_and_assets(self):
         for path in ("/", "/cadastro/", "/contato/", "/destaques/", "/sobre/"):

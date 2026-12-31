@@ -2,7 +2,7 @@ import json
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from . import system
+from . import achievements, evidence as evidence_store, system
 from .accounts import email
 from .api import Invalid, endpoint, integer, limit, nick, require, text
 from .drawing import validate
@@ -96,7 +96,8 @@ async def profile(c, d, login):
             AND json_extract(g.config,'$.visibility')='public'))
             GROUP BY g.id ORDER BY g.endedAt DESC,g.id DESC LIMIT 10""", target, int(own))
     row.update(history=history, relationship=relationship, online=online, room=room,
-               postsVisible=bool(not system_account and (own or (show_posts and not blocked))))
+               postsVisible=bool(not system_account and (own or (show_posts and not blocked))),
+               achievements=[] if system_account else await achievements.public_achievements(c, target))
     return row
 
 
@@ -133,7 +134,9 @@ async def save(c, d):
         return db.execute("""INSERT INTO drawings(author,operations,revision,createdAt,updatedAt)
             VALUES(?,?,1,?,?)""", (c.uid, data, now(), now())).lastrowid
 
-    return {"id": await c.db.write(store)}
+    drawing_id = await c.db.write(store)
+    await achievements.evaluate(c.s, [c.uid])
+    return {"id": drawing_id}
 
 
 @endpoint("GET", "/drawings", "user")
@@ -150,13 +153,14 @@ async def mine(c, d):
 async def game_drawings(c, d, number):
     game_id = integer(number)
     await c.one("SELECT id FROM games WHERE id=? AND state='finished'", game_id)
-    rows = await c.rows("""SELECT d.round,gr.ordinal,gr.termSnapshot word,d.operations
+    rows = await c.rows("""SELECT d.round,gr.ordinal,gr.termSnapshot word,d.operations,
+        (SELECT r.id FROM replays r WHERE r.round=d.round AND r.author=?) replay
         FROM drawings d JOIN game_rounds gr ON gr.id=d.round
         WHERE gr.game=? AND d.author=? AND d.removedAt IS NULL
-        ORDER BY gr.ordinal""", game_id, c.uid)
+        ORDER BY gr.ordinal""", c.uid, game_id, c.uid)
     return {"game": game_id, "drawings": [
         {"round": row["round"], "ordinal": row["ordinal"], "word": row["word"],
-         "operations": json.loads(row["operations"])} for row in rows]}
+         "replay": row["replay"], "operations": json.loads(row["operations"])} for row in rows]}
 
 
 @endpoint("GET", "/drawings/{number}")
@@ -192,7 +196,9 @@ async def publish(c, d):
             WHERE state='withdrawn' RETURNING id""", (drawing_id, title, key(title), now(), now())).fetchone()
         require(result, "Publicação já realizada ou moderada", 409)
         return result[0]
-    return {"id": await c.db.write(post)}
+    post_id = await c.db.write(post)
+    await achievements.evaluate(c.s, [c.uid])
+    return {"id": post_id}
 
 
 @endpoint("DELETE", "/posts/{number}", "user")
@@ -329,6 +335,7 @@ async def comment(c, d, number):
     mid = await c.db.write(store)
     if post["author"] != c.uid:
         await c.s.notify_social(post["author"], "comments", post=pid)
+    await achievements.evaluate(c.s, [c.uid])
     return {"id": mid, "post": pid, "author": c.uid, "nick": c.me["nick"],
             "body": body, "createdAt": stamp, "own": True}
 
@@ -379,69 +386,59 @@ async def report(c, d):
     body = text(d.get("body"), 2000)
     public = secrets.token_hex(12)
     limit(c.s, ("case", c.ip), 10, 3600)
-    columns = {}
-    evidence = None
     if kind == "contact":
         limit(c.s, ("contact", c.ip), 5, 3600)
         columns = dict(contactName=text(d.get("name"), 80), contactEmail=email(d.get("email")))
+        columns.update(kind=kind, body=body, author=None, state='open', createdAt=now(), publicKey=public)
+
+        def create(db):
+            keys = list(columns)
+            db.execute(f"INSERT INTO cases({','.join(keys)}) VALUES({','.join('?' for _ in keys)})",
+                       tuple(columns[key] for key in keys))
+        await c.db.write(create)
+        return {"protocol": public}
+    require(c.user, "Faça login para continuar", 403)
+    if kind == "report":
+        target = integer(d.get("id"))
+        field = d.get("target")
+        if field == "user":
+            field = "targetUser"
+        require(field in ("targetUser", "message", "post", "room", "comment", "directMessage"),
+                "Tipo de denúncia inválido.")
+
+        def create(db):
+            # A captura da cópia imutável e a criação do caso ocorrem na mesma transação.
+            stamp = now()
+            case_columns, ev_kind, reference, snapshot, author, original_created, context = \
+                evidence_store.capture_report(db, field, target, c.uid, stamp)
+            case_columns.update(kind="report", body=body, author=c.uid, state='open',
+                                createdAt=stamp, publicKey=public)
+            keys = list(case_columns)
+            cid = db.execute(
+                f"INSERT INTO cases({','.join(keys)}) VALUES({','.join('?' for _ in keys)})",
+                tuple(case_columns[key] for key in keys)).lastrowid
+            values = evidence_store.evidence_values(
+                ev_kind, reference, snapshot, author, original_created, context, stamp)
+            db.execute("""INSERT INTO report_evidence(caseId,kind,reference,snapshot,createdAt,
+                author,originalCreatedAt,context) VALUES(?,?,?,?,?,?,?,?)""", (cid, *values))
+        await c.db.write(create)
+        return {"protocol": public}
+    if kind == "suggest":
+        columns = dict(category=integer(d.get("category")), proposedTerm=text(d.get("term")))
+        require(normalize(columns["proposedTerm"]))
+    elif kind == "dispute":
+        row = await c.one("SELECT id FROM words WHERE category=? AND answerKey=? AND active",
+                          integer(d.get("category")), normalize(text(d.get("term"))))
+        columns = {"word": row["id"]}
     else:
-        require(c.user, "Faça login para continuar", 403)
-        if kind == "report":
-            target = integer(d.get("id"))
-            field = d.get("target")
-            if field == "user":
-                field = "targetUser"
-            require(field in ("targetUser", "message", "post", "room", "comment", "directMessage"))
-            if field == "message":
-                await c.one("""SELECT 1 FROM messages m JOIN room_members rm ON m.room=rm.room
-                    WHERE m.id=? AND rm.principal=? AND rm.joinedAt<=m.createdAt AND
-                    (rm.leftAt IS NULL OR rm.leftAt>=m.createdAt)""", target, c.uid)
-                columns["message"] = target
-            if field == "post":
-                await c.one("SELECT 1 FROM mural_posts WHERE id=? AND state='visible'", target)
-                columns["post"] = target
-            if field == "room":
-                await c.one("""SELECT id FROM rooms WHERE id=? AND (visibility='public' OR owner=?
-                    OR EXISTS(SELECT 1 FROM room_members WHERE room=? AND principal=?))""",
-                    target, c.uid, target, c.uid)
-                columns["room"] = target
-            if field == "targetUser":
-                require(not await system.is_system(c, target), "Usuário indisponível.", 404)
-                await c.one("SELECT 1 FROM users WHERE id=? AND status='active'", target)
-                columns["targetUser"] = target
-            if field == "comment":
-                row = await c.one("""SELECT cm.id,cm.author,cm.body,cm.createdAt FROM comments cm
-                    JOIN mural_posts p ON p.id=cm.post JOIN drawings d ON d.id=p.drawing
-                    JOIN users u ON u.id=cm.author
-                    WHERE cm.id=? AND cm.removedAt IS NULL AND p.state='visible'
-                    AND d.removedAt IS NULL AND u.status='active'""", target)
-                columns["comment"] = target
-                evidence = ("comment", target, json.dumps(dict(row), ensure_ascii=False))
-            if field == "directMessage":
-                row = await c.one("""SELECT id,sender,recipient,body,createdAt FROM direct_messages
-                    WHERE id=? AND (sender=? OR recipient=?)""", target, c.uid, c.uid)
-                other = row["recipient"] if row["sender"] == c.uid else row["sender"]
-                columns["targetUser"] = other
-                evidence = ("directMessage", target, json.dumps(dict(row), ensure_ascii=False))
-        elif kind == "suggest":
-            columns = dict(category=integer(d.get("category")), proposedTerm=text(d.get("term")))
-            require(normalize(columns["proposedTerm"]))
-        elif kind == "dispute":
-            row = await c.one("SELECT id FROM words WHERE category=? AND answerKey=? AND active",
-                              integer(d.get("category")), normalize(text(d.get("term"))))
-            columns["word"] = row["id"]
-        else:
-            raise Invalid("Tipo inválido")
-    columns.update(kind=kind, body=body, author=c.uid if c.user else None, state='open',
+        raise Invalid("Tipo inválido")
+    columns.update(kind=kind, body=body, author=c.uid, state='open',
                    createdAt=now(), publicKey=public)
 
     def create(db):
-        columns_keys = list(columns)
-        cid = db.execute(f"INSERT INTO cases({','.join(columns_keys)}) VALUES({','.join('?' for _ in columns_keys)})",
-                         tuple(columns[k] for k in columns_keys)).lastrowid
-        if evidence:
-            db.execute("""INSERT INTO report_evidence(caseId,kind,reference,snapshot,createdAt)
-                VALUES(?,?,?,?,?)""", (cid, evidence[0], evidence[1], evidence[2], now()))
+        keys = list(columns)
+        db.execute(f"INSERT INTO cases({','.join(keys)}) VALUES({','.join('?' for _ in keys)})",
+                   tuple(columns[key] for key in keys))
     await c.db.write(create)
     return {"protocol": public}
 

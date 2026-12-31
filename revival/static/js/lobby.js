@@ -42,9 +42,11 @@ export function info(r) {
     ${!me.role?'<label>Nick<input name="nick" required maxlength="18" pattern="[a-zA-Z0-9_]{3,18}"></label>':''}
     ${r.protected&&!r.joined?'<label>Senha<input required type="password" name="password"></label>':''}
     <button class="orange">Jogar</button></form>
+    ${r.visibility==='public'&&r.live?`<p><button type="button" id="spectate" class="gray">Assistir partida (${r.spectators||0} espectador(es))</button></p>`:''}
     ${me.role?`<button data-report="room" data-id="${r.id}">Denunciar sala</button> · `:''}
     ${r.editable?'<button id="editRoom">Editar sala</button> · <button id="archive">Encerrar sala</button>':''}`)
   $('#copy').onclick=act(async()=>{await navigator.clipboard.writeText(link(r));$('#copy').textContent='Copiado'})
+  if($('#spectate'))$('#spectate').onclick=()=>{location.href='/assistir/'+encodeURIComponent(r.publicKey)}
   if(!me.role)$('#join input').value=$('#nick')?.value||me.nick||''
   submit($('#join'),async d=>{
     await api(path(r)+'/join',d)

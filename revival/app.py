@@ -11,8 +11,9 @@ from .routes import routes
 from .services import SERVICES, Services
 from .util import log, origin_matches, request_origin, wildcard_host
 from .websocket import socket
-from . import accounts, rooms, community, social, admin
+from . import accounts, rooms, community, social, admin, palette, achievements, seasons, backups, replays
 from .api import routes as api_routes
+from . import static_cache
 from .engine import timers
 
 REQUEST_ID = web.RequestKey("rid", str)
@@ -23,8 +24,11 @@ async def errors(request, handler):
     rid = secrets.token_hex(8)
     request[REQUEST_ID] = rid
     origin = request.headers.get("Origin")
-    settings = request.app[SERVICES].settings
+    service = request.app[SERVICES]
+    settings = service.settings
     try:
+        if service.maintaining and request.path not in ("/api/v1/admin/restore", "/health"):
+            raise web.HTTPServiceUnavailable()
         origin_url = urlsplit(settings.origin)
         if not wildcard_host(settings):
             if request.host.split(":")[0].lower() != origin_url.hostname:
@@ -57,8 +61,10 @@ async def prepare(request, response):
     if wildcard_host(settings):
         connect.append(f"wss://{request.host}")
         connect.append(f"ws://{request.host}")
+    if "Cache-Control" not in response.headers:
+        response.headers["Cache-Control"] = "no-store"
     response.headers.update({
-        "X-Request-ID": rid, "Cache-Control": "no-store",
+        "X-Request-ID": rid,
         "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
         "Content-Security-Policy": "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; "
         "connect-src " + " ".join(dict.fromkeys(connect)) +
@@ -80,6 +86,11 @@ async def lifecycle(app):
     service = app[SERVICES]
     async with service.db:
         await service.cleanup()
+        try:
+            await seasons.ensure_seasons(service)
+            await achievements.backfill(service)
+        except Exception as exc:
+            log("startup_jobs_failed", kind=type(exc).__name__)
         task = asyncio.create_task(maintenance(service))
         ticker = asyncio.create_task(timers(service))
         log("started", origin=service.settings.origin)
@@ -109,15 +120,10 @@ def create_app(settings=None):
     app.add_routes(routes)
     app.add_routes(api_routes)
     app.router.add_get("/ws/v1", socket)
-    assets = {path.relative_to(STATIC).as_posix(): path for path in STATIC.rglob("*")
-              if path.is_file() and path.resolve().is_relative_to(STATIC)
-              and path.suffix in {".js", ".css", ".png", ".svg", ".gif"}}
+    app[static_cache.ASSETS] = static_cache.load_assets(STATIC)
 
     async def resource(request):
-        path = assets.get(request.match_info["filename"])
-        if path is None or not path.is_file():
-            raise web.HTTPNotFound()
-        return web.FileResponse(path)
+        return await static_cache.asset_response(request)
 
     app.router.add_get("/static/{filename:.*}", resource)
     return app

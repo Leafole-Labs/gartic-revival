@@ -15,7 +15,7 @@ from .database import Database, backup_file, restore
 async def promote(settings, nick):
     async with Database(settings.db) as db:
         changed = await db.write(lambda conn: conn.execute("""
-            UPDATE users SET role='moderator' WHERE status='active'
+            UPDATE users SET role='moderator',canRestore=1 WHERE status='active'
             AND id=(SELECT id FROM principals WHERE nickKey=?)
         """, (nick.lower(),)).rowcount)
         if not changed:

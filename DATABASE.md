@@ -1,6 +1,35 @@
-# SQLite • modelo lógico e físico (atualizado para a versão 0.7 / schema 5)
+# SQLite • modelo lógico e físico (atualizado para a versão 0.8.1 / schema 7)
 
-**Estado atual (0.7.0, revisão SISTEMA):** schema 5, 32 tabelas, 809 termos (808 ativos). As migrações 003 (Minecraft), 004 (amigos, bloqueios, curtidas, DMs, privacidade, auditoria e evidências) e 005 (conta reservada SISTEMA) foram validadas em bancos temporários e preservam os dados existentes; o banco principal estava em schema 4 na última leitura e receberá a 005 com backup no próximo reinício.
+**Estado atual (0.8.1):** schema **7**, **38 tabelas**, 809 termos (808 ativos) e 14 conquistas seed. As migrações 003 (Minecraft), 004 (amigos, bloqueios, curtidas, DMs, privacidade, auditoria e evidências), 005 (conta reservada SISTEMA), 006 (paleta, replays/eventos, conquistas, temporadas e `users.canRestore`) e **007** (metadados/contexto e imutabilidade de `report_evidence`) foram validadas em bancos temporários e preservam os dados existentes. O banco principal do projeto não foi alterado neste ciclo; as migrações pendentes (até a 007) são aplicadas com backup automático no próximo reinício autorizado.
+
+## Migração 007 (0.8.1)
+
+`report_evidence` foi reconstruída preservando `id,caseId,kind,reference,snapshot,createdAt` das linhas existentes e passou a ter:
+
+|Coluna/objeto|Definição resumida|
+|---|---|
+|`kind`|`directMessage`, `comment`, `post`, `roomMessage`, `user` ou `room` (CHECK ampliado).|
+|`author INTEGER REFERENCES principals`|Identificador do autor original do conteúdo; `NULL` em evidências legadas sem fonte.|
+|`originalCreatedAt INTEGER`|Data/hora original de publicação quando disponível; `NULL` em legado.|
+|`context TEXT CHECK(context IS NULL OR json_valid(context))`|Snapshot JSON opcional de até 2 mensagens anteriores e 2 posteriores da conversa (DM/sala) no instante da denúncia, separado do snapshot do conteúdo denunciado.|
+|`ix_report_evidence_case`|Índice por `caseId` recriado.|
+|`report_evidence_immutable_update` / `report_evidence_immutable_delete`|Triggers `BEFORE UPDATE`/`BEFORE DELETE` que abortam alteração ou remoção da cópia preservada.|
+
+Snapshots novos usam `{"version":2, "subjectType", "subjectId", "author", "publishedAt", "capturedAt", ...}` mantendo `body`, `title`, `nick`, `name` no nível superior conforme o tipo (compatível com leitores anteriores que usam `content.body`). Nenhum backfill fictício é criado para denúncias antigas; linhas v1 permanecem legíveis. Reversão: restaurar backup consistente anterior à 007; não há migração reversa destrutiva automática.
+
+## Migração 006 (0.8.0)
+
+|Objeto|Definição resumida|
+|---|---|
+|`users.canRestore`|`INTEGER NOT NULL DEFAULT 0 CHECK(canRestore IN (0,1))`; moderadores existentes recebem `1`, contas comuns e `SISTEMA` ficam `0`. Controla backup/restauração administrativa junto de `role='moderator'` e status ativo.|
+|`user_palettes`|`user PK → users`, `colors TEXT NOT NULL CHECK(json_valid(colors))` (array JSON de até 24 cores hex, validado no serviço), `updatedAt`. Uma paleta por conta.|
+|`replays`|`id PK`, `round UNIQUE → game_rounds`, `game → games`, `author → principals`, `shareKey? UNIQUE CHECK(nulo ou ≥24)`, `visibility` (`private|shared`), `state` (`complete|interrupted`), `durationMs ≥0`, `eventCount ≥0`, `createdAt`, `updatedAt`. Índices por autor/data e jogo.|
+|`replay_events`|PK `(replay → replays, seq ≥1)`, `atMs ≥0`, `kind` não vazio até 40, `payload TEXT CHECK(json_valid) CHECK(length ≤8192)`. Índice por replay/tempo/seq. Eventos são operações de desenho estruturadas, sem chat/palpite/sessão.|
+|`achievements`|`id PK`, `code UNIQUE` (≤60), `category`, `title` (≤80), `description` (≤240), `metric` em `games_finished/drawings_created/correct_guesses/published_drawings/comments_created/friends_accepted`, `threshold ≥1`, `sortOrder`, `active` 0/1. Seed de 14 conquistas.|
+|`user_achievements`|PK `(user → users, achievement → achievements)`, `unlockedAt`; índice por usuário/data. PK impede desbloqueio duplicado; inserção via `INSERT OR IGNORE`.|
+|`seasons`|`id PK`, `kind` (`weekly|monthly`), `key UNIQUE`, `startsAt`, `endsAt > startsAt`, `state` (`active|closed`), `closedAt` (não nulo apenas se fechada), `createdAt`; índice único parcial `one_active_season(kind) WHERE state='active'` e índice por tipo/início. A pontuação sazonal é derivada de `scores`/`games` finalizados no intervalo, sem tabela de pontuação duplicada.|
+
+A 006 também cria índices de replay e o histórico de temporadas; triggers não são usados, a integridade transacional fica no serviço/escritor serial. O replay é gravado na mesma transação do fechamento da rodada; o abortamento grava estado `interrupted`; rodadas abertas reconciliadas na inicialização recebem replay interrompido sem eventos recuperáveis. A restauração administrativa valida `schema_migrations`/checksums, `PRAGMA integrity_check`, `PRAGMA foreign_key_check` e o administrador atual antes de trocar o banco em uso com backup de segurança.
 
 ## Atualização da Etapa 5
 

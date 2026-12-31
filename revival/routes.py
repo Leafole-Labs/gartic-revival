@@ -3,6 +3,7 @@ from aiohttp import web
 from . import VERSION
 from .config import STATIC
 from .services import SERVICES
+from .static_cache import versioned_page
 from .util import now, limit, Invalid, client_ip
 
 routes = web.RouteTableDef()
@@ -12,8 +13,8 @@ routes = web.RouteTableDef()
 async def home_page(request):
     service = request.app[SERVICES]
     if not await service.has_admin():
-        return web.FileResponse(STATIC / "setup.html")
-    return web.FileResponse(STATIC / "index.html")
+        return versioned_page(request, "setup.html")
+    return versioned_page(request, "index.html")
 
 
 @routes.get("/sala/{code}")
@@ -27,6 +28,10 @@ async def home_page(request):
 @routes.get("/amigos/")
 @routes.get("/mensagens/")
 @routes.get("/configuracoes/")
+@routes.get("/conquistas/")
+@routes.get("/temporadas/")
+@routes.get("/replays/")
+@routes.get("/assistir/{code}")
 @routes.get("/sobre/")
 @routes.get("/cadastro/")
 @routes.get("/contato/")
@@ -35,7 +40,7 @@ async def index(request):
     service = request.app[SERVICES]
     if not await service.has_admin():
         raise web.HTTPFound("/")
-    return web.FileResponse(STATIC / "index.html")
+    return versioned_page(request, "index.html")
 
 
 @routes.get("/admin/")
@@ -58,22 +63,27 @@ async def admin_page(request):
 <main class="wrap"><article><section><div class="bar"><h1>Acesso negado</h1></div>
 <div class="content"><p>Esta área exige uma conta administrativa ativa.</p><p><a href="/">Voltar ao portal</a></p></div></section></article><aside></aside></main>
 <footer><div class="wrap bottom"><span>Esse é um projeto independente e não tem ligação com o Gartic da onrizon.</span></div></footer></body></html>""")
-    return web.FileResponse(STATIC / "index.html")
+    return versioned_page(request, "index.html")
+
+
+@routes.get("/replay/{token}")
+async def replay_page(request):
+    return versioned_page(request, "replay.html")
 
 
 @routes.get("/termos/")
 async def terms_page(request):
-    return web.FileResponse(STATIC / "terms.html")
+    return versioned_page(request, "terms.html")
 
 
 @routes.get("/privacidade/")
 async def privacy_page(request):
-    return web.FileResponse(STATIC / "privacy.html")
+    return versioned_page(request, "privacy.html")
 
 
 @routes.get("/diagnostico/")
 async def diagnostic_page(request):
-    return web.FileResponse(STATIC / "diagnostic.html")
+    return versioned_page(request, "diagnostic.html")
 
 
 @routes.get("/health")

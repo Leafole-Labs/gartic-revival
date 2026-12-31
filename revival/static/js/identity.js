@@ -37,8 +37,8 @@ export function account(){
   if(me.role){
     if(login?.closest('details')) login.closest('details').querySelector('summary').textContent=me.nick
     if(login) login.outerHTML=`<div class="account"><a href="/perfil/${encodeURIComponent(me.nick)}">${esc(me.nick)} — Perfil</a>
-      <p><a href="/meus-desenhos/">Meus desenhos</a> • <a href="/amigos/">Amigos</a> • <a href="/mensagens/">Mensagens</a></p>
-      <p><a href="/configuracoes/">Privacidade e segurança</a></p>
+      <p><a href="/meus-desenhos/">Meus desenhos</a> • <a href="/replays/">Meus replays</a> • <a href="/amigos/">Amigos</a> • <a href="/mensagens/">Mensagens</a></p>
+      <p><a href="/conquistas/">Conquistas</a> • <a href="/temporadas/">Temporadas</a> • <a href="/configuracoes/">Privacidade e segurança</a></p>
       ${me.role==='moderator'?'<p><a href="/admin/">Painel administrativo</a> • <a href="/moderacao/">Moderação</a></p>':''}
       <button id="logout" class="gray">Deslogar</button></div>`
     $('#logout').onclick=act(async()=>{await api('session',undefined,'DELETE');location.href='/'})
@@ -119,7 +119,11 @@ export async function profile(login){
     ${!own&&!me.role?'<p><a href="/cadastro/">Crie uma conta</a> para adicionar amigos e enviar mensagens.</p>':''}
     <h3>${own?'Últimas partidas':'Últimas partidas públicas'}</h3>
     ${user.history.map(g=>`<p>${date(g.endedAt)} • ${esc(g.name)} • ${g.points} pontos ${g.ranked?'• Classificada':'• Fora do ranking'} ${g.victory?'• Venceu':''}</p>`).join('')||'Sem partidas'}
-    <h3>Desenhos</h3><div id="works" class="gallery"></div>`)
+    <h3>Desenhos</h3><div id="works" class="gallery"></div>
+    <h3>Conquistas</h3><div id="profileAchievements" class="achievement-grid">${(user.achievements||[]).length
+      ? user.achievements.map(item=>`<div class="achievement unlocked"><h4>${esc(item.title)}</h4><p>${esc(item.description)}</p><small>${esc(date(item.unlockedAt))}</small></div>`).join('')
+      : '<p>Nenhuma conquista desbloqueada.</p>'}</div>
+    <p><a href="/conquistas/">Ver todas as conquistas</a></p>`)
   if(own)$('#edit').onclick=()=>{
     modal('Editar perfil',`<form class="fields" id="profile">
       <label>Nome<input name="name" value="${esc(user.name)}" required></label>

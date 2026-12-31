@@ -9,7 +9,7 @@ from aiohttp import WSMsgType, web
 
 from .services import SERVICES
 from .api import Invalid
-from .util import origin_matches
+from .util import now, origin_matches
 
 PING = 10
 TIMEOUT = 20
@@ -44,6 +44,8 @@ def decode(msg):
 
 async def socket(request):
     services = request.app[SERVICES]
+    if services.maintaining:
+        raise web.HTTPServiceUnavailable()
     if not origin_matches(request, request.headers.get("Origin"), services.settings):
         raise web.HTTPForbidden()
     secret = request.cookies.get("sid")
@@ -80,9 +82,22 @@ async def socket(request):
         if "room" in hello:
             code = hello["room"]
             match = services.games.get(code) if isinstance(code,str) else None
-            if not match or not match.admitted(session):
+            if not match or not match.can_attach(session):
                 await ws.close(code=1008)
                 return ws
+            # Revalidar bloqueios e restri??es da sala tamb?m na reconex?o direta.
+            blocked = await services.db.query(
+                "SELECT 1 FROM room_blocks WHERE room=? AND principal=? AND until>?",
+                (match.id, session.principal, now()))
+            if blocked:
+                await ws.close(code=1008)
+                return ws
+            if match.spectating(session):
+                room_state = await services.db.query(
+                    "SELECT visibility,archivedAt FROM rooms WHERE id=?", (match.id,))
+                if not room_state or room_state[0][1] is not None or room_state[0][0] != "public":
+                    await ws.close(code=1008)
+                    return ws
             try:
                 await match.attach(session,ws)
             except Invalid:

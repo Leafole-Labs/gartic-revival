@@ -6,9 +6,10 @@ import sqlite3
 import time
 from dataclasses import dataclass
 
-from .api import limit, require, text
+from . import achievements
+from .api import Invalid, limit, require, text
 from .auth import digest
-from .drawing import points, validate
+from .drawing import SHAPES, WIDTHS, points, valid_color, valid_layer, valid_name, validate
 from .migrate import key
 from .util import now, log
 
@@ -33,6 +34,15 @@ class Player:
     sequence: int = 0
 
 
+@dataclass
+class Spectator:
+    uid: int
+    nick: str
+    session_key: bytes
+    ws: object = None
+    expires: float = 0.0
+
+
 class Match:
     def __init__(self, service, config):
         self.service = service
@@ -41,6 +51,7 @@ class Match:
         self.id = config["id"]
         self.lock = asyncio.Lock()
         self.players = {}
+        self.spectators = {}
         self.chat = []
         self.clock = time.monotonic
         self.version = 0
@@ -58,6 +69,10 @@ class Match:
         self.used = set()
         self.turn = 0
         self.word = None
+        self.replay_events = []
+        self.replay_bytes = 0
+        self.round_started = 0
+        self.layer_commands = 0
         for p in self.players.values():
             p.ready = p.guessed = False
             p.score = p.hits = 0
@@ -72,6 +87,16 @@ class Match:
         player = self.players.get(session.principal)
         return bool(player and player.session_key == digest(session.secret))
 
+    def spectating(self, session):
+        spectator = self.spectators.get(session.principal)
+        return bool(spectator and spectator.session_key == digest(session.secret))
+
+    def can_attach(self, session):
+        return self.admitted(session) or self.spectating(session)
+
+    def recipients(self):
+        return list(self.players.values()) + list(self.spectators.values())
+
     async def send(self, p, event):
         if not p.ws:
             return
@@ -84,44 +109,112 @@ class Match:
 
     async def broadcast(self, event):
         self.version += 1
-        await asyncio.gather(*(self.send(p, dict(event, version=self.version)) for p in self.players.values()))
+        await asyncio.gather(*(self.send(p, dict(event, version=self.version)) for p in self.recipients()))
+
+    def record_event(self, kind, payload):
+        if not self.round or not self.round_started:
+            return
+        serialized = json.dumps(payload, separators=(',', ':'))
+        if (len(serialized) > 8192 or len(self.replay_events) >= 2000
+                or self.replay_bytes + len(serialized) > 1048576):
+            return
+        self.replay_events.append({
+            "atMs": max(0, int(now() - self.round_started)),
+            "kind": kind, "payload": serialized})
+        self.replay_bytes += len(serialized)
+
+    def replay_snapshot(self):
+        events = list(self.replay_events)
+        last = events[-1]["atMs"] if events else 0
+        elapsed = max(0, int(now() - self.round_started)) if self.round_started else 0
+        cap = int(self.cfg.get("drawSec", 90)) * 1000 + 30000
+        duration = max(last, min(elapsed, cap))
+        return events, int(duration)
+
+    def _save_replay_captured(self, db, state, round_id, game_id, artist, events, duration):
+        if not round_id or not artist:
+            return
+        stamp = now()
+        db.execute("""INSERT INTO replays(round,game,author,visibility,state,durationMs,
+            eventCount,createdAt,updatedAt) VALUES(?,?,?,'private',?,?,?,?,?)
+            ON CONFLICT(round) DO UPDATE SET state=excluded.state,durationMs=excluded.durationMs,
+            eventCount=excluded.eventCount,updatedAt=excluded.updatedAt""",
+            (round_id, game_id, artist, state, duration, len(events), stamp, stamp))
+        rid = db.execute("SELECT id FROM replays WHERE round=?", (round_id,)).fetchone()[0]
+        db.execute("DELETE FROM replay_events WHERE replay=?", (rid,))
+        db.executemany("""INSERT INTO replay_events(replay,seq,atMs,kind,payload)
+            VALUES(?,?,?,?,?)""",
+            [(rid, index + 1, int(event["atMs"]), event["kind"], event["payload"])
+             for index, event in enumerate(events)])
+
+    async def evaluate_achievements(self):
+        try:
+            uids = [p.uid for p in self.players.values() if p.account]
+            if uids:
+                await achievements.evaluate(self.service, uids)
+        except Exception as exc:
+            log("achievement_evaluation_failed", kind=type(exc).__name__)
 
     async def state(self):
         self.version += 1
+        finished = self.phase == "waiting" or (self.done and self.phase in ("saving", "interval", "result"))
         event = dict(type="state", version=self.version, phase=self.phase,
                      game=self.game, round=self.round, artist=self.artist,
                      winner=self.winner if self.phase=="result" else None,
                      winnerName=next((p.nick for p in self.roster if p.uid==self.winner),None)
                      if self.phase=="result" else None,
                      remaining=max(0, self.deadline-self.clock()), theme=self.word[3] if self.word else None,
+                     finished=finished,
                      players=[dict(nick=p.nick, id=p.uid, online=bool(p.ws), ready=p.ready,
                                    playing=p in self.active(), score=p.score, guessed=p.guessed)
-                              for p in self.players.values()])
-        await asyncio.gather(*(self.send(p, dict(event, you=p.uid,
-            word=self.word[1] if self.word and (p.uid == self.artist or self.phase in ("interval","result")) else None))
-            for p in self.players.values()))
+                              for p in self.players.values()],
+                     spectators=[dict(nick=s.nick, online=bool(s.ws)) for s in self.spectators.values()])
+        recipients = []
+        for p in self.players.values():
+            recipients.append((p, dict(event, you=p.uid, spectator=False,
+                word=self.word[1] if self.word and (p.uid == self.artist or self.phase in ("interval","result")) else None)))
+        for s in self.spectators.values():
+            recipients.append((s, dict(event, you=None, spectator=True,
+                word=self.word[1] if self.word and self.phase in ("interval","result") else None)))
+        await asyncio.gather(*(self.send(p, payload) for p, payload in recipients))
 
     async def attach(self, session, ws):
         async with self.lock:
             await self.advance()
-            require(self.admitted(session), "Entre na sala novamente", 403)
             uid = session.principal
-            p = self.players.get(uid)
-            require(p, "Entre na sala novamente")
-            if p.ws:
-                asyncio.create_task(p.ws.close(code=1008))
-            p.ws, p.sequence = ws, 0
-            self.redo_stack = []
-            await self.send(p, dict(type="snapshot", messages=[]))
+            if self.admitted(session):
+                p = self.players.get(uid)
+                require(p, "Entre na sala novamente")
+                if p.ws:
+                    asyncio.create_task(p.ws.close(code=1008))
+                p.ws, p.sequence = ws, 0
+                self.redo_stack = []
+                target = p
+            elif self.spectating(session):
+                s = self.spectators.get(uid)
+                if s.ws:
+                    asyncio.create_task(s.ws.close(code=1008))
+                s.ws, s.expires = ws, 0
+                target = s
+            else:
+                raise Invalid("Entre na sala novamente", 403)
+            await self.send(target, dict(type="snapshot", messages=[]))
             for message in self.chat[-30:]:
-                await self.send(p,message)
+                await self.send(target, message)
             payload = json.dumps(self.board, separators=(',', ':'))
             for start in range(0, len(payload), 24000):
-                await self.send(p, {"type":"board", "part":payload[start:start+24000]})
+                await self.send(target, {"type":"board", "part":payload[start:start+24000]})
             await self.state()
 
     async def detach(self, uid, ws):
         async with self.lock:
+            if uid in self.spectators:
+                s = self.spectators[uid]
+                if s.ws is ws:
+                    s.ws = None
+                    s.expires = self.clock() + 30
+                    await self.state()
+                return
             p = self.players.get(uid)
             if p and p.ws is ws:
                 p.ws = None
@@ -130,6 +223,13 @@ class Match:
                     self.pen = False
                 await self.advance()
                 await self.state()
+
+    async def clear_spectators(self):
+        spectators = list(self.spectators.values())
+        self.spectators.clear()
+        for s in spectators:
+            if s.ws:
+                asyncio.create_task(s.ws.close(code=1000))
 
     async def remove(self, uid, reason):
         require(not self.pending, "Resultado aguardando gravação",503)
@@ -163,11 +263,15 @@ class Match:
         await self.state()
 
     async def abort(self):
+        stamp = now()
+        round_id, game_id, artist = self.round, self.game, self.artist
+        events, duration = self.replay_snapshot()
         def cancel(db):
             db.execute("UPDATE game_rounds SET endedAt=?,reason='abort',state='cancelled' WHERE game=? AND state='open'",
-                       (now(), self.game))
+                       (stamp, self.game))
             db.execute("UPDATE games SET endedAt=?,state='interrupted' WHERE id=? AND state='running'",
-                       (now(), self.game))
+                       (stamp, self.game))
+            self._save_replay_captured(db, "interrupted", round_id, game_id, artist, events, duration)
         await self.db.write(cancel)
         self.reset()
         await self.broadcast({"type":"clear"})
@@ -216,6 +320,10 @@ class Match:
             VALUES(?,?,?,?,?,?,?,?,?,'open')""", (self.game,self.turn+1,1+self.turn//size,
             artist,*word[:3],stamp,stamp+duration*1000)).lastrowid)
         self.artist, self.word = artist, word
+        self.round_started = stamp
+        self.replay_events = []
+        self.replay_bytes = 0
+        self.layer_commands = 0
         self.used.add(word[2])
         self.turn += 1
         self.phase = "drawing"
@@ -248,24 +356,28 @@ class Match:
         final = self.turn >= 5*len(self.roster) or any(p.score>=self.cfg["target"] for p in self.active())
         winner = self.best() if final else None
         data = validate(self.board) if self.board else None
+        round_id, game_id, artist = self.round, self.game, self.artist
+        replay_events, replay_duration = self.replay_snapshot()
 
         def commit(db):
             require(db.execute("""UPDATE game_rounds SET state='closed',reason=?,endedAt=?
-                WHERE id=? AND state='open'""", (reason,now(),self.round)).rowcount)
+                WHERE id=? AND state='open'""", (reason,now(),round_id)).rowcount)
             for uid, seq, body, stamp, elapsed, score in self.answers:
                 guess = db.execute("""INSERT INTO guesses(round,game,principal,commandKey,body,
                     receivedAt,elapsedMs,correct) VALUES(?,?,?,?,?,?,?,?)""",
-                    (self.round,self.game,uid,str(seq),body,stamp,elapsed,int(bool(score)))).lastrowid
+                    (round_id,game_id,uid,str(seq),body,stamp,elapsed,int(bool(score)))).lastrowid
                 if score:
-                    for target, kind, amount in [(uid,'guess',score),(self.artist,'artist',5)]:
+                    for target, kind, amount in [(uid,'guess',score),(artist,'artist',5)]:
                         db.execute("INSERT INTO scores(round,game,principal,guess,kind,points) VALUES(?,?,?,?,?,?)",
-                                   (self.round,self.game,target,guess,kind,amount))
+                                   (round_id,game_id,target,guess,kind,amount))
             if data:
                 db.execute("""INSERT INTO drawings(author,round,operations,revision,createdAt,updatedAt)
-                    VALUES(?,?,?,1,?,?)""", (self.artist,self.round,data,now(),now()))
+                    VALUES(?,?,?,1,?,?)""", (artist,round_id,data,now(),now()))
             if final:
                 db.execute("UPDATE games SET state='finished',winner=?,endedAt=? WHERE id=?",
-                           (winner,now(),self.game))
+                           (winner,now(),game_id))
+            self._save_replay_captured(db, "complete", round_id, game_id, artist,
+                                       replay_events, replay_duration)
 
         self.pending = (commit, winner, final)
         await self.flush_result()
@@ -273,9 +385,11 @@ class Match:
     async def flush_result(self):
         commit, winner, final = self.pending
         until = time.monotonic()+5
+        committed = False
         while True:
             try:
                 await self.db.write(commit)
+                committed = True
                 break
             except sqlite3.OperationalError as exc:
                 transient = getattr(exc,"sqlite_errorcode",None) in (sqlite3.SQLITE_BUSY,sqlite3.SQLITE_LOCKED)
@@ -289,10 +403,18 @@ class Match:
         self.pending = None
         self.winner, self.done = winner, final
         self.phase, self.deadline = "interval", self.clock()+self.cfg["intervalSec"]
+        if committed:
+            await self.evaluate_achievements()
         await self.state()
 
     async def advance(self):
         stamp = self.clock()
+        expired = [uid for uid, spectator in self.spectators.items()
+                   if not spectator.ws and spectator.expires and stamp >= spectator.expires]
+        if expired:
+            for uid in expired:
+                self.spectators.pop(uid, None)
+            await self.state()
         if self.pending:
             if stamp >= self.deadline:
                 await self.flush_result()
@@ -325,40 +447,115 @@ class Match:
 
     async def draw(self, p, action, event):
         require(self.phase == "drawing" and p.uid == self.artist, "Não é sua vez")
-        expected = {"begin":{"color","width","points"},"points":{"points"},
-                    "fill":{"color","points"}}.get(action,set())
-        require(set(event)==expected|{"v","type","seq","round"})
+        base = {"v", "type", "seq", "round"}
+        optional_layer = {"layer"} if "layer" in event else set()
+        if action == "begin":
+            require(set(event) == base | {"color", "width", "points"} | optional_layer)
+            require(valid_color(event.get("color")))
+            require(type(event.get("width")) is int and event["width"] in WIDTHS)
+            if "layer" in event:
+                require(valid_layer(event["layer"]))
+        elif action == "points":
+            require(set(event) == base | {"points"})
+        elif action == "fill":
+            require(set(event) == base | {"color", "points"} | optional_layer)
+            require(valid_color(event.get("color")))
+            if "layer" in event:
+                require(valid_layer(event["layer"]))
+            require(isinstance(event.get("points"), list) and len(event["points"]) == 1)
+        elif action == "shape":
+            require(self.cfg["toolkit"] == "full")
+            require(set(event) == base | {"shape", "color", "width", "points"} | optional_layer)
+            require(event.get("shape") in SHAPES)
+            require(valid_color(event.get("color")))
+            require(type(event.get("width")) is int and event["width"] in WIDTHS)
+            if "layer" in event:
+                require(valid_layer(event["layer"]))
+        elif action == "layer":
+            require(self.cfg["toolkit"] == "full")
+            require(set(event) <= base | {"action", "id", "name", "to", "visible", "locked"})
+        else:
+            require(set(event) == base)
         limit(self.service, ("pen",p.uid), 40, 1)
         size = len(json.dumps(event))
         require(self.bytes+size<=524288, "Limite do quadro")
+        record_payload = {}
         if action == "fill":
             batch = event.get("points")
-            require(isinstance(batch, list) and len(batch) == 1)
             require(self.strokes < 500)
             require(self.point_count + 1 <= 20000)
-            stroke = [event.get("color"), 0, batch]
+            color, layer = event.get("color"), event.get("layer")
+            if type(color) is int and layer in (None, "base"):
+                stroke = [color, 0, batch]
+            else:
+                stroke = {"kind": "stroke", "color": color, "width": 0, "points": list(batch),
+                          "layer": layer or "base"}
             validate([stroke])
             self.board.append(stroke)
             self.redo_stack.clear()
             self.strokes += 1
             self.point_count += 1
             self.pen = False
-        elif action in ("begin","points"):
+            record_payload = {k: event[k] for k in ("color", "points", "layer") if k in event}
+        elif action == "begin":
             batch = event.get("points")
             points(batch,32)
             require(self.point_count+len(batch)<=20000)
-            if action=="begin":
-                require(self.strokes<500)
-                stroke = [event.get("color"),event.get("width"),batch]
-                validate([stroke])
-                self.board.append(stroke)
-                self.redo_stack.clear()
-                self.strokes += 1
-                self.pen = True
+            require(self.strokes<500)
+            color, width, layer = event.get("color"), event.get("width"), event.get("layer")
+            if type(color) is int and layer in (None, "base"):
+                stroke = [color, width, list(batch)]
             else:
-                require(self.pen)
-                self.board[-1][2].extend(batch)
+                stroke = {"kind": "stroke", "color": color, "width": width, "points": list(batch),
+                          "layer": layer or "base"}
+            validate([stroke])
+            self.board.append(stroke)
+            self.redo_stack.clear()
+            self.strokes += 1
             self.point_count += len(batch)
+            self.pen = True
+            record_payload = {k: event[k] for k in ("color", "width", "points", "layer") if k in event}
+        elif action == "points":
+            batch = event.get("points")
+            points(batch,32)
+            require(self.point_count+len(batch)<=20000)
+            require(self.pen and self.board)
+            last = self.board[-1]
+            if isinstance(last, dict):
+                require(last.get("kind") == "stroke")
+                last["points"].extend(batch)
+            else:
+                last[2].extend(batch)
+            self.point_count += len(batch)
+            record_payload = {"points": batch}
+        elif action == "shape":
+            batch = event.get("points")
+            points(batch, 2)
+            require(len(batch) == 2)
+            require(self.point_count + 2 <= 20000)
+            require(self.strokes < 500)
+            layer = event.get("layer")
+            entry = {"kind": "shape", "shape": event["shape"], "color": event["color"],
+                     "width": event["width"], "points": list(batch), "layer": layer or "base"}
+            validate([entry])
+            self.board.append(entry)
+            self.redo_stack.clear()
+            self.strokes += 1
+            self.point_count += 2
+            self.pen = False
+            record_payload = {k: event[k] for k in ("shape", "color", "width", "points", "layer") if k in event}
+        elif action == "layer":
+            require(self.layer_commands < 200)
+            entry = {"kind": "layer", "action": event.get("action")}
+            for key in ("id", "name", "to", "visible", "locked"):
+                if key in event:
+                    entry[key] = event[key]
+            validate([entry])
+            self.board.append(entry)
+            self.redo_stack.clear()
+            self.layer_commands += 1
+            self.pen = False
+            record_payload = {k: event[k] for k in ("action", "id", "name", "to", "visible", "locked") if k in event}
         elif action=="end":
             self.pen = False
         else:
@@ -367,6 +564,7 @@ class Match:
             if action=="clear":
                 self.board.clear()
                 self.redo_stack.clear()
+                self.layer_commands = 0
             elif action=="undo":
                 if self.board:
                     self.redo_stack.append(self.board.pop())
@@ -374,23 +572,37 @@ class Match:
                 require(self.redo_stack, "Nada para refazer")
                 self.board.append(self.redo_stack.pop())
         self.bytes += size
+        self.record_event(action, record_payload)
         if action == "redo":
             await self.broadcast({"type": "redo", "stroke": self.board[-1]})
         else:
-            await self.broadcast({k:event[k] for k in ('type','points','color','width') if k in event})
+            await self.broadcast({k:event[k] for k in ('type','points','color','width','layer','shape',
+                                                       'action','id','name','to','visible','locked') if k in event})
 
     async def command(self, uid, ws, msg):
         async with self.lock:
             await self.advance()
+            if uid in self.spectators:
+                raise Invalid("Espectadores não podem interagir com a partida.", 403)
             p = self.players.get(uid)
             require(p and p.ws is ws)
             require(not self.pending, "Partida pausada")
             seq, action = msg.get("seq"), msg.get("type")
             require(type(seq) is int and p.sequence < seq < 2**53 and type(action) is str)
-            require(set(msg) <= {"v","seq","type","round"} |
-                    ({"text"} if action in ("chat","guess") else
-                     {"color","width","points"} if action in ("begin","points") else
-                     {"color","points"} if action == "fill" else set()))
+            allowed = {"v","seq","type","round"}
+            if action in ("chat","guess"):
+                allowed |= {"text"}
+            elif action == "begin":
+                allowed |= {"color","width","points","layer"}
+            elif action == "points":
+                allowed |= {"points"}
+            elif action == "fill":
+                allowed |= {"color","points","layer"}
+            elif action == "shape":
+                allowed |= {"shape","color","width","points","layer"}
+            elif action == "layer":
+                allowed |= {"action","id","name","to","visible","locked"}
+            require(set(msg) <= allowed)
             p.sequence = seq
             if action not in ("begin","points","end","undo","clear"):
                 limit(self.service,("control",uid),10,1)
@@ -435,7 +647,7 @@ class Match:
                             await self.state()
                     await self.send(p,dict(type="answer",correct=bool(score)))
                 else:
-                    require(action in ("begin","points","fill","end","clear","undo","redo"))
+                    require(action in ("begin","points","fill","shape","layer","end","clear","undo","redo"))
                     await self.draw(p,action,msg)
 
 

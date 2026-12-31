@@ -258,3 +258,27 @@ Resultado: **81 testes aprovados, 0 falhas, 0 erros**.
 
 - Corrigidos: redirecionamento `HTTPFound` no middleware de erros; `users.createdAt` nas consultas administrativas (usar `principals.createdAt`); formulário de DM em conversa vazia; handler `run(...)()` em amigos; contagem de comentários nos Destaques; ajuste de limites de comentários/DM/curtidas para compatibilidade com paginação legítima; expectativas de schema/contagens adaptadas à conta reservada SISTEMA.
 - Limitações registradas no relatório 0.7: DMs sem E2E, presença dependente de WebSocket ativo, sem exclusão automática de conta/DMs, limites locais ao processo, sem Web Push, multiple-instance não suportado, Firefox/Safari não testados, produção atrás de proxy TLS não validada nesta etapa.
+
+## 10. Ciclo 0.8.0 — editor 2.0, replays, espectador e gamificação
+
+Comando executado na raiz:
+
+```powershell
+.\.venv\Scripts\python -W error -m unittest discover -s tests -p "test_*.py"
+```
+
+Resultado: **93 testes aprovados, 0 falhas, 0 erros**, com `-W error`. Todos usam bancos temporários; o banco principal e `Web archive/` não foram tocados.
+
+| Arquivo | Testes | Novidades / cobertura |
+|---|---:|---|
+| `tests/test_stage08_editor_replay.py` | 4 | Paleta persistente/validação/isolamento; operações mistas de camada/forma/cor hex; replay determinístico comparado ao quadro salvo; autor/privacidade; compartilhamento/revogação/troca de token/persistência após reinício; replay interrompido parcial e bloqueio de compartilhamento |
+| `tests/test_stage08_spectator.py` | 2 | Sala pública cheia sem ocupar vaga, privada/ausente recusada, bloqueios, limite de 20, isolamento da palavra secreta, recusa de comandos no servidor, reconexão direta bloqueada, pós-partida com sala cheia/vaga e sem promoção no meio da rodada, conquistas disparadas no fechamento real |
+| `tests/test_stage08_gamification.py` | 2 | Desbloqueio por eventos reais, notificação social, perfil/catálogo, idempotência/concorrência, thresholds, temporadas semanais/mensais, empates, filtro, exclusões, fechamento/histórico, concorrência e persistência após reinício, ausência de rota de escrita |
+| `tests/test_stage08_admin_cache.py` | 4 | Cache ETag/Last-Modified/304/fingerprint/MIME/`no-store`; backups CRUD/download/auditoria; permissão `canRestore` com concessão/revogação; validação/traversal/corrupção/schema; restauração com segurança e auditoria; rollback após falha simulada; backup concorrente; upgrade v5→v6 com dados preservados |
+| Arquivos anteriores | 81 | Regressão completa 0.6/0.7 adaptada ao schema 6 e às contagens excluindo `SISTEMA` |
+
+Navegadores: `validacao/versao_0_8.py` aprovado em Chrome e Edge; `validacao/funcional.py` aprovado em Chrome; `validacao/compatibilidade.py` aprovado em Chrome e Edge; `validacao/social_0_7.py` aprovado em Chrome. Limitações e detalhes completos em [RELATORIO_0_8.md](../RELATORIO_0_8.md).
+
+## 11. Ciclo 0.8.1 — contexto completo das denúncias
+
+Resultado: **97 testes aprovados, 0 falhas, 0 erros**, com `-W error`, em **280,519 s**. Novo `tests/test_stage08_1_report_context.py` (4 testes) cobre evidências imutáveis e contexto limitado de DM, comentário, publicação, mensagem de sala, usuário e sala; edição/exclusão/restauração sem alterar a cópia; separação da justificativa; estados `Disponível/Editado/Excluído/Indisponível`; denúncias legadas v1 e antigas sem evidência; permissões; auditoria; triggers de imutabilidade; e upgrade v6→v7. Os 93 testes anteriores foram adaptados ao schema 7. Navegadores: `validacao/denuncias_0_8_1.py` em Chrome e Edge; `social_0_7.py` e `versao_0_8.py` em Chrome e Edge; `funcional.py` em Chrome; `compatibilidade.py` em Chrome e Edge. Detalhes/limitações em [RELATORIO_0_8_1.md](../RELATORIO_0_8_1.md).

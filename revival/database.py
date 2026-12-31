@@ -96,6 +96,11 @@ class Database:
             self.db.execute("UPDATE game_rounds SET state='cancelled',reason='abort',endedAt=? WHERE state='open'", (stamp,))
             self.db.execute("UPDATE games SET state='interrupted',endedAt=? WHERE state='running'", (stamp,))
             self.db.execute("UPDATE principals SET kind='anon',nick=NULL,nickKey=NULL WHERE kind='guest'")
+            self.db.execute("""INSERT OR IGNORE INTO replays(round,game,author,visibility,state,
+                durationMs,eventCount,createdAt,updatedAt)
+                SELECT gr.id,gr.game,gr.artist,'private','interrupted',0,0,?,?
+                FROM game_rounds gr WHERE gr.state='cancelled' AND gr.reason='abort'
+                AND NOT EXISTS(SELECT 1 FROM replays r WHERE r.round=gr.id)""", (stamp, stamp))
 
     async def __aenter__(self):
         try:
@@ -146,3 +151,15 @@ class Database:
 
     async def backup(self):
         return await asyncio.get_running_loop().run_in_executor(self.writer, self._backup)
+
+    def _replace_from(self, source):
+        source = Path(source).resolve()
+        if source == self.path:
+            raise ValueError("Origem igual ao banco ativo")
+        with closing(connect(source, True)) as src:
+            src.backup(self.db)
+        self.db.execute("PRAGMA foreign_keys=ON")
+        verify(self.db)
+
+    async def restore_from(self, source):
+        await asyncio.get_running_loop().run_in_executor(self.writer, self._replace_from, source)

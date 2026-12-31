@@ -36,8 +36,8 @@ export function shell() {
       <nav aria-label="Principal">
         ${home ? '<a href="/">Home</a>' : ''}
         <a href="/cadastro/">Cadastro</a>
-        ${menu('Jogo', ['Aprenda','Regras','Criar Sala','Rank do Dia (Pontos)'].map(later).join(''))}
-        ${menu('Desenhos', later('Criar Novo') + '<a href="/meus-desenhos/">Meus desenhos</a><a href="/mural-jogo/">Mural do Jogo</a><a href="/destaques/">Destaques do Dia</a>')}
+        ${menu('Jogo', ['Aprenda','Regras','Criar Sala','Rank do Dia (Pontos)'].map(later).join('') + '<a href="/temporadas/">Temporadas</a>')}
+        ${menu('Desenhos', later('Criar Novo') + '<a href="/meus-desenhos/">Meus desenhos</a><a href="/replays/">Meus replays</a><a href="/mural-jogo/">Mural do Jogo</a><a href="/destaques/">Destaques do Dia</a>')}
         <a href="/amigos/">Amigos <span id="friendBadge" class="nav-badge" hidden></span></a>
         <a href="/mensagens/">Mensagens <span id="msgBadge" class="nav-badge" hidden></span></a>
         <a href="/contato/">Contato</a>
@@ -55,6 +55,7 @@ export function shell() {
       <a href="/contato/">Contato</a>${later('Regras')}<button data-privacy>Privacidade</button>
       <a href="/privacidade/">Política de Privacidade</a><a href="/termos/">Termos de Serviço</a>
       <a href="/diagnostico/">Diagnóstico</a>
+      <div id="connectionStatus" class="conn-status" role="status" aria-live="polite" hidden></div>
     </div>`
 }
 

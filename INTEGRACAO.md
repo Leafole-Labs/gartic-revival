@@ -1,5 +1,9 @@
 # Etapa 6 • integração
 
+> **Atualização 0.8.0:** o ciclo 0.8 preservou a integração monolítica descrita neste documento e acrescentou editor 2.0 (camadas/formas/paleta), replays estruturados e compartilhamento, modo espectador isolado no servidor, conquistas e temporadas persistentes, reconexão automática com backoff/jitter, cache estático com ETag/fingerprint e backup/restauração administrativa com `canRestore`. Rotas, regras e limites estão em [FUNCIONALIDADES.md](FUNCIONALIDADES.md) (Contrato 0.8) e o relatório completo em [RELATORIO_0_8.md](RELATORIO_0_8.md).
+>
+> **Atualização 0.8.1:** o ciclo 0.8.1 preservou os fluxos existentes e ampliou o painel administrativo com `CONTEÚDO DENUNCIADO` separado da justificativa, evidências imutáveis capturadas na transação da denúncia para DM/comentário/publicação/mensagem de sala/usuário/sala, estados `Disponível/Editado/Excluído/Indisponível`, contexto limitado de conversa (2 anteriores/2 posteriores), análise/contexto auditados e migração `007.sql` (schema 7). Detalhes em [FUNCIONALIDADES.md](FUNCIONALIDADES.md) (Contrato 0.8.1) e [RELATORIO_0_8_1.md](RELATORIO_0_8_1.md).
+
 ## 1. Diagnóstico inicial
 
 A revisão abrangeu as especificações, o contrato efetivamente entregue na etapa 5, os módulos Python, as páginas e os testes existentes. As regras de jogo e decisões de operação continuam classificadas como R.

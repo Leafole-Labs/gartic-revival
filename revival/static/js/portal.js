@@ -1,13 +1,15 @@
 import {home,$,shell,block} from './layout.js'
 import {front,sidebar,play,mural} from './home.js'
 import {pages} from './internal.js'
-import {init,fail,message,param,submit,me,emailEnabled,connectSocial} from './client.js'
+import {init,fail,message,param,submit,me,emailEnabled,connectSocial,toast} from './client.js'
 import {account,tokenFlow,profile,report,moderation,recover} from './identity.js'
 import {gallery,ranking,mine,search,highlights} from './gallery.js'
 import {practice} from './paint.js'
 import {configure,lobby} from './lobby.js'
 import {friendsPage,friendsSummary,privacyPage,messagesPage} from './social.js'
 import {adminPage} from './admin.js'
+import {achievementsPage,seasonsPage,replaysPage} from './gamification.js'
+import {spectatorPage} from './spectator.js'
 
 const path=location.pathname
 pages['/praticar/']=block('Praticar','<div id="studio"></div>')
@@ -19,6 +21,10 @@ pages['/amigos/']=block('Amigos','<div id="friends"></div>')
 pages['/mensagens/']=block('Mensagens','<div id="messages"></div>')
 pages['/configuracoes/']=block('Privacidade e segurança','<div id="privacySettings"></div>')
 pages['/admin/']=block('Painel administrativo','<div id="admin"></div>')
+pages['/conquistas/']=block('Conquistas','<div id="achievements"></div>')
+pages['/temporadas/']=block('Rankings sazonais','<div id="seasonsPage"></div>')
+pages['/replays/']=block('Meus replays','<div id="replays"></div>')
+if(path.startsWith('/assistir/'))pages[path]=block('Assistir partida','<div id="spectator"></div>')
 try { await init() } catch(error) {
   $('article').textContent='Não foi possível abrir o portal. Recarregue a página.'
   throw error
@@ -26,7 +32,7 @@ try { await init() } catch(error) {
 shell()
 document.body.classList.toggle('drawing-page',path.startsWith('/jogar/')||path==='/praticar/')
 if((path==='/moderacao/'&&me.role!=='moderator') || (path==='/admin/'&&me.role!=='moderator') ||
-   (['/meus-desenhos/','/amigos/','/mensagens/','/configuracoes/'].includes(path)&&!me.role)){
+   (['/meus-desenhos/','/amigos/','/mensagens/','/configuracoes/','/replays/'].includes(path)&&!me.role)){
   pages[path]=block('Acesso restrito', me.role?'Esta página exige permissão de moderação.':'Entre com uma conta confirmada para continuar.')
 }
 if(path.startsWith('/perfil/'))pages[path]=block('Perfil','Carregando perfil…')
@@ -90,7 +96,10 @@ document.addEventListener('click', e => {
 account()
 tokenFlow()
 window.addEventListener('hashchange',tokenFlow)
-connectSocial(event => window.dispatchEvent(new CustomEvent('social',{detail:event})))
+connectSocial(event => {
+  if(event.kind==='achievement' && event.achievement)toast('Conquista desbloqueada',event.achievement.description)
+  window.dispatchEvent(new CustomEvent('social',{detail:event}))
+})
 for(const form of document.querySelectorAll('.search'))submit(form,()=>search(form))
 const jobs=[lobby()]
 if($('.ranking')) jobs.push(ranking($('.ranking'),home))
@@ -106,5 +115,9 @@ if(path==='/amigos/'&&me.role)jobs.push(friendsPage())
 if(path==='/mensagens/'&&me.role)jobs.push(messagesPage())
 if(path==='/configuracoes/'&&me.role)jobs.push(privacyPage())
 if(path==='/admin/'&&me.role==='moderator')jobs.push(adminPage())
+if(path==='/conquistas/')jobs.push(achievementsPage())
+if(path==='/temporadas/')jobs.push(seasonsPage())
+if(path==='/replays/'&&me.role)jobs.push(replaysPage())
+if(path.startsWith('/assistir/'))jobs.push(spectatorPage())
 if(path.startsWith('/perfil/'))jobs.push(profile(path.split('/')[2]))
 await Promise.all(jobs).catch(fail)

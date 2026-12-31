@@ -409,7 +409,7 @@ class Migration004Tests(unittest.IsolatedAsyncioTestCase):
             db.execute("INSERT INTO comments(post,author,body,createdAt) VALUES(1,2,'Oi',13)")
         async with Database(path) as db:
             self.assertEqual(await db.query("SELECT version FROM schema_migrations ORDER BY version"),
-                             [(1,), (2,), (3,), (4,), (5,)])
+                             [(1,), (2,), (3,), (4,), (5,), (6,), (7,)])
             self.assertEqual(await db.query("SELECT nick FROM principals WHERE nickKey='sistema'"), [("SISTEMA",)])
             self.assertEqual(await db.query("SELECT state,lowUser,highUser FROM friendships"), [("accepted", 1, 2)])
             self.assertEqual(await db.query("SELECT body FROM comments"), [("Oi",)])

@@ -20,6 +20,8 @@ class Services:
         self.limits = {}
         self.games = {}
         self.admission = asyncio.Lock()
+        self.restore_lock = asyncio.Lock()
+        self.maintaining = False
 
     async def has_admin(self):
         rows = await self.db.query("SELECT 1 FROM users WHERE role='moderator' LIMIT 1")

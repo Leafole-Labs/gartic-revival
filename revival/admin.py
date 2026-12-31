@@ -1,7 +1,7 @@
 """Configuração inicial e painel administrativo protegido do Re:Art."""
 import json
 
-from . import system
+from . import evidence as evidence_store, system
 from .accounts import email as valid_email, password as valid_password
 from .api import Invalid, endpoint, integer, limit, nick, require, text
 from .routes import session_response
@@ -9,7 +9,8 @@ from .util import now
 
 CASE_COLUMNS = """c.*,cm.body commentBody,cm.removedAt commentRemovedAt,cm.author commentAuthor,
     cp.nick commentNick,p.title postTitle,p.state postState,p.drawing postDrawing,
-    dp.nick postAuthorNick,a.nick targetName,
+    dp.nick postAuthorNick,a.nick targetName,ra.nick reporterNick,ra.id reporterId,
+    (SELECT kind FROM report_evidence e WHERE e.caseId=c.id ORDER BY e.id LIMIT 1) evidenceKind,
     (SELECT count(*) FROM report_evidence e WHERE e.caseId=c.id) evidenceCount,
     (SELECT count(*) FROM case_actions ca WHERE ca.caseId=c.id) actionCount
     FROM cases c
@@ -18,7 +19,8 @@ CASE_COLUMNS = """c.*,cm.body commentBody,cm.removedAt commentRemovedAt,cm.autho
     LEFT JOIN mural_posts p ON p.id=c.post
     LEFT JOIN drawings d ON d.id=p.drawing LEFT JOIN users du ON du.id=d.author
     LEFT JOIN principals dp ON dp.id=du.id
-    LEFT JOIN users tu ON tu.id=c.targetUser LEFT JOIN principals a ON a.id=tu.id"""
+    LEFT JOIN users tu ON tu.id=c.targetUser LEFT JOIN principals a ON a.id=tu.id
+    LEFT JOIN principals ra ON ra.id=c.author"""
 
 
 def admin_limit(c):
@@ -43,6 +45,8 @@ def report_type(row):
         return "roomMessage"
     if row.get("room") is not None:
         return "room"
+    if row.get("evidenceKind") in ("directMessage", "comment", "post", "roomMessage", "user", "room"):
+        return row["evidenceKind"]
     return row.get("kind", "case")
 
 
@@ -67,7 +71,8 @@ async def setup(c, d):
         uid = db.execute("INSERT INTO principals(kind,nick,nickKey,createdAt) VALUES('user',?,?,?)",
                          (login, login.lower(), stamp)).lastrowid
         db.execute("""INSERT INTO users(id,name,email,emailKey,passwordHash,role,status,acceptedAt,
-            policyVersion,revision,verifiedAt) VALUES(?,?,?,?,?,'moderator','active',?,'1',1,?)""",
+            policyVersion,revision,verifiedAt,canRestore)
+            VALUES(?,?,?,?,?,'moderator','active',?,'1',1,?,1)""",
             (uid, name, address, address, hashed, stamp, stamp))
         db.execute("INSERT INTO user_privacy(user,updatedAt) VALUES(?,?)", (uid, stamp))
         audit(db, uid, "setup_admin", "user", uid, "Criação da primeira conta administrativa", None, stamp)
@@ -117,7 +122,7 @@ async def admin_users(c, d):
     q = d.get("q", "")
     require(isinstance(q, str) and len(q) <= 60)
     term = q.strip().lower()
-    rows = await c.rows("""SELECT u.id,p.nick,u.name,u.email,u.role,u.status,u.until,p.createdAt,
+    rows = await c.rows("""SELECT u.id,p.nick,u.name,u.email,u.role,u.status,u.canRestore,u.until,p.createdAt,
         u.avatar IS NOT NULL avatar,
         (SELECT count(*) FROM cases cs WHERE cs.targetUser=u.id AND cs.state='open') openCases
         FROM users u JOIN principals p ON p.id=u.id
@@ -143,7 +148,7 @@ async def history_for(c, uid):
 async def admin_user(c, d, number):
     admin_limit(c)
     uid = integer(number)
-    rows = await c.rows("""SELECT u.id,p.nick,u.name,u.email,u.role,u.status,u.until,p.createdAt,
+    rows = await c.rows("""SELECT u.id,p.nick,u.name,u.email,u.role,u.status,u.canRestore,u.until,p.createdAt,
         u.verifiedAt,u.avatar IS NOT NULL avatar,
         (SELECT count(*) FROM cases cs WHERE cs.targetUser=u.id) casesCount,
         (SELECT count(*) FROM cases cs WHERE cs.targetUser=u.id AND cs.state='open') openCases
@@ -261,7 +266,7 @@ async def admin_promote(c, d, number):
         require(row[0] == "user", "Esta conta já é moderadora.", 409)
         require(row[1] == "active", "Somente contas ativas podem ser promovidas a moderador.", 409)
         stamp = now()
-        db.execute("UPDATE users SET role='moderator',revision=revision+1 WHERE id=?", (uid,))
+        db.execute("UPDATE users SET role='moderator',canRestore=0,revision=revision+1 WHERE id=?", (uid,))
         audit(db, c.uid, "promote_user", "user", uid, reason,
               {"previousRole": "user", "newRole": "moderator"}, stamp)
     await c.db.write(store)
@@ -282,11 +287,36 @@ async def admin_demote(c, d, number):
         require(uid != c.uid, "Não é possível remover a própria administração.", 403)
         require(row[0] == "moderator", "Esta conta não é moderadora.", 409)
         stamp = now()
-        db.execute("UPDATE users SET role='user',revision=revision+1 WHERE id=?", (uid,))
+        db.execute("UPDATE users SET role='user',canRestore=0,revision=revision+1 WHERE id=?", (uid,))
         audit(db, c.uid, "demote_user", "user", uid, reason,
               {"previousRole": "moderator", "newRole": "user"}, stamp)
     await c.db.write(store)
     return {"id": uid, "role": "user"}
+
+
+@endpoint("POST", "/admin/users/{number}/restore-permission", "mod")
+async def admin_restore_permission(c, d, number):
+    admin_limit(c)
+    limit(c.s, ("admin-action", c.uid), 60, 60)
+    require(c.can_restore, "Permissão específica de backup/restauração necessária.", 403)
+    uid = integer(number)
+    allowed = d.get("allowed")
+    require(type(allowed) is bool, "Valor de permissão inválido.")
+    reason = text(d.get("reason"), 2000)
+
+    def store(db):
+        row = db.execute("SELECT role FROM users WHERE id=?", (uid,)).fetchone()
+        require(row, "Usuário não encontrado", 404)
+        require(not system.is_system_db(db, uid), "Conta reservada do sistema não pode ser alterada.", 403)
+        require(uid != c.uid, "Não é possível alterar a própria permissão de restauração.", 403)
+        require(row[0] == "moderator", "A conta precisa ser moderadora.", 409)
+        stamp = now()
+        db.execute("UPDATE users SET canRestore=?,revision=revision+1 WHERE id=?",
+                   (1 if allowed else 0, uid))
+        audit(db, c.uid, "grant_restore" if allowed else "revoke_restore", "user", uid, reason,
+              {"canRestore": bool(allowed)}, stamp)
+    await c.db.write(store)
+    return {"id": uid, "canRestore": allowed}
 
 
 @endpoint("GET", "/admin/reports", "mod")
@@ -315,6 +345,23 @@ async def admin_report(c, d, number):
     row["actions"] = await c.rows("""SELECT ca.id,ca.actor,an.nick actorNick,ca.action,ca.reason,
         ca.createdAt,ca.until FROM case_actions ca JOIN principals an ON an.id=ca.actor
         WHERE ca.caseId=? ORDER BY ca.id DESC""", cid)
+    row["content"] = None
+    row["reportedContent"] = None
+    row["context"] = None
+    row["reporter"] = None
+    if row.get("kind") == "report":
+        analysis, context, reporter = await evidence_store.build_analysis(c, row)
+        row["content"] = analysis
+        row["reportedContent"] = analysis
+        row["context"] = context
+        row["reporter"] = reporter
+        metadata = {"scope": "analysis", "case": cid,
+                    "contentType": analysis["contentType"],
+                    "evidenceId": analysis["evidenceId"],
+                    "evidencePreserved": analysis["evidencePreserved"],
+                    "context": bool(context.get("available"))}
+        await c.db.write(lambda db: audit(
+            db, c.uid, "view_evidence", "case", cid, "Análise de conteúdo denunciado", metadata))
     return row
 
 
@@ -324,16 +371,37 @@ async def admin_evidence(c, d, number):
     limit(c.s, ("evidence", c.uid), 30, 60)
     cid = integer(number)
     await c.one("SELECT id FROM cases WHERE id=?", cid)
-    rows = await c.rows("""SELECT id,kind,reference,snapshot,createdAt FROM report_evidence
-        WHERE caseId=? ORDER BY id""", cid)
+    rows = await c.rows("""SELECT id,kind,reference,snapshot,createdAt,author,originalCreatedAt
+        FROM report_evidence WHERE caseId=? ORDER BY id""", cid)
     require(rows, "Sem evidências privadas para este caso.", 404)
     items = []
     for row in rows:
         items.append({"id": row["id"], "kind": row["kind"], "reference": row["reference"],
-                      "content": json.loads(row["snapshot"]), "createdAt": row["createdAt"]})
+                      "content": json.loads(row["snapshot"]), "createdAt": row["createdAt"],
+                      "capturedAt": row["createdAt"], "authorId": row["author"],
+                      "originalCreatedAt": row["originalCreatedAt"],
+                      "subjectType": row["kind"], "subjectId": row["reference"]})
     await c.db.write(lambda db: audit(db, c.uid, "view_evidence", "case", cid,
                                       "Análise de denúncia", {"evidence": [row["id"] for row in rows]}))
     return {"case": cid, "evidence": items}
+
+
+@endpoint("GET", "/admin/reports/{number}/context", "mod")
+async def admin_context(c, d, number):
+    admin_limit(c)
+    limit(c.s, ("evidence", c.uid), 30, 60)
+    cid = integer(number)
+    rows = await c.rows(f"SELECT {CASE_COLUMNS} WHERE c.id=?", cid)
+    require(rows, "Caso não encontrado", 404)
+    row = rows[0]
+    require(row.get("kind") == "report", "Contexto disponível apenas para denúncias.", 400)
+    analysis, context, reporter = await evidence_store.build_analysis(c, row)
+    await c.db.write(lambda db: audit(
+        db, c.uid, "view_evidence", "case", cid, "Contexto limitado da denúncia",
+        {"scope": "context", "case": cid, "contentType": analysis["contentType"],
+         "evidenceId": analysis["evidenceId"]}))
+    return {"case": cid, "contentType": analysis["contentType"], "author": analysis["author"],
+            "publishedAt": analysis["publishedAt"], "context": context}
 
 
 ACTION_MAP = {"resolve": "resolve", "reject": "reject", "hide_post": "hide", "hide": "hide",

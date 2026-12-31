@@ -1,5 +1,5 @@
 """Amizades, presença, bloqueios, privacidade e mensagens privadas do Re:Art."""
-from . import system
+from . import achievements, system
 from .api import Invalid, endpoint, integer, limit, nick, require, text
 from .util import now
 
@@ -237,6 +237,7 @@ async def accept(c, d, number):
         db.execute("UPDATE friendships SET state='accepted',updatedAt=? WHERE lowUser=? AND highUser=?",
                    (now(), low, high))
     await c.db.write(update)
+    await achievements.evaluate(c.s, [c.uid, other])
     await c.s.notify_social(other, "friends")
     await c.s.notify_social(c.uid, "friends")
     await c.s.notify_presence(c.uid)

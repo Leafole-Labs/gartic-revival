@@ -1,6 +1,6 @@
 # Arquitetura proposta • monólito local
 
-**Etapa 5; atualizado na versão 0.7.** O contrato efetivamente implementado está em [FUNCIONALIDADES.md](FUNCIONALIDADES.md), incluindo a caixa local, os nomes de eventos, as rotas disponíveis e a paginação por página. O restante deste documento preserva a proposta inicial. Em especial, os recursos sociais adicionais, o cursor opaco e os recibos gerais de idempotência HTTP não foram entregues nesta etapa.
+**Etapa 5; atualizado nas versões 0.7, 0.8.0 e 0.8.1.** O contrato efetivamente implementado está em [FUNCIONALIDADES.md](FUNCIONALIDADES.md), incluindo a caixa local, os nomes de eventos, as rotas disponíveis e a paginação por página. O restante deste documento preserva a proposta inicial. Em especial, os recursos sociais adicionais da 0.7, o editor 2.0/replays/espectador/gamificação da 0.8 e as evidências imutáveis/contexto de denúncias da 0.8.1 foram integrados ao mesmo monólito; o cursor opaco e os recibos gerais de idempotência HTTP continuam não entregues.
 
 Todas as escolhas são R. A2 cita Ajax e Canvas. O revival preserva Canvas e propõe WebSocket para a sessão de jogo. Nada instalado nesta etapa. **Estado final (Etapa 8):** implementação, decisões operacionais (`REVIVAL_TRUSTED_PROXY`, bloqueio de convidados), limites observados e riscos estão em [STATUS_FINAL.md](STATUS_FINAL.md).
 
@@ -29,6 +29,26 @@ flowchart LR
     S --> D
     D --> DB[(SQLite local)]
 ```
+
+## Evolução 0.8.0 — componentes adicionados
+
+|Componente|Fronteira e integração|
+|---|---|
+|`revival/palette.py`|Persistência de favoritas por conta em `user_palettes`, validação hex, limite de 24 e acesso exclusivo à própria conta.|
+|`revival/replays.py`|Listagem/visualização privada do autor, compartilhamento por token opaco e projeção pública sem IDs internos/sessão/chat/admin.|
+|`revival/achievements.py`|Catálogo extensível por métrica/limiar em `achievements`, desbloqueio idempotente em `user_achievements`, backfill e notificação social.|
+|`revival/seasons.py`|Temporadas semanais/mensais UTC em `seasons`, fechamento/inicialização transacional sob o escritor SQLite e ranking derivado de `scores`/`games` finalizados.|
+|`revival/backups.py`|Backup/download/remoção/restauração no painel, permissão `canRestore`, validação de integridade/checksums, manutenção e rollback.|
+|`revival/static_cache.py`|Ativos em memória com SHA-256/ETag, `Last-Modified`, 304, MIME explícito e fingerprint `?v=` injetado nos HTMLs.|
+|`engine.py` + `drawing.py`|Formato misto legado/objeto (formas, traços hex, camadas), gravação de eventos de replay, `Spectator` separado de `Player`, limites e transações de fechamento/abortamento.|
+|`websocket.py` + `rooms.py`|Revalidação de bloqueios/sala pública na reconexão, entrada/saída/limite de espectadores e rejeição de comandos de espectador no servidor.|
+|`replay.js`, `spectator.js`, `gamification.js`|Player determinístico com checkpoints, interface de espectador com reconexão e páginas de conquistas, temporadas e gestão de replays.|
+|`revival/evidence.py` (0.8.1)|Captura transacional de snapshot imutável por tipo de denúncia, contexto limitado de conversa, normalização de evidências legadas v1 e análise de estados `Disponível/Editado/Excluído/Indisponível` separando justificativa de conteúdo.|
+|`admin.py` / `admin.js` / migração `007.sql`|Detalhe/contexto de caso auditados, seção `CONTEÚDO DENUNCIADO` na interface, `report_evidence` com autor/data original/contexto e triggers de imutabilidade.|
+
+Fluxo de replay: ação de desenho aceita → evento estruturado em memória na `Match` → fechamento da rodada grava `drawings`/resultados + `replays`/`replay_events` na mesma transação → autor consulta/reproduz por eventos ou compartilha token público → player reconstrói o quadro por checkpoints/eventos sem vídeo.
+
+Fluxo de restauração: requisição admin (`canRestore`) → validação de nome/backup (integridade, FK, checksums, administrador atual) → backup de segurança → bloqueio de manutenção e fechamento de sockets → troca via API de backup SQLite → auditoria → em falha, restauração automática do backup de segurança → liberação da manutenção.
 
 ## Limites dos módulos
 
@@ -76,7 +96,7 @@ Eventos comuns recebem sequência pública contígua por sala. Recibos e segredo
 
 ## Atualização 0.7 — arquitetura efetivamente implementada
 
-A proposta histórica acima permanece como referência, mas o sistema atual está na versão 0.7.0, schema 5 (32 tabelas), e incorpora os seguintes componentes reais:
+A proposta histórica acima permanece como referência, mas o sistema atual está na versão 0.8.1, schema 7 (38 tabelas), e incorpora os componentes reais descritos nas seções 0.7/0.8/0.8.1 e abaixo:
 
 - **`revival/social.py`:** endpoints de amigos/solicitações, presença, bloqueios, privacidade, mensagens privadas, lista de conversas, permissões e contadores. Toda escrita composta (solicitação concorrente, bloqueio com limpeza de relações/curtidas, envio de DM) ocorre no escritor serial SQLite com `BEGIN IMMEDIATE`.
 - **`revival/admin.py`:** setup atômico (`POST /api/v1/setup`), dashboard (`/admin/overview`), usuários/sanções, casos/denúncias, ações de moderação, evidência privada por caso e auditoria (`admin_audit`). Acesso administrativo usa o papel existente `moderator`, verificado no servidor em `endpoint(..., "mod")` e na rota HTML `/admin/`.
@@ -86,4 +106,5 @@ A proposta histórica acima permanece como referência, mas o sistema atual est�
 - **Persistência e integridade:** migrações `004.sql` e `005.sql` incrementais; a 005 cria a conta reservada `SISTEMA` usada por `revival/system.py` para DMs automáticas de decisões de denúncias, com proteção contra uso/alteração e realtime via WebSocket social; `friendships` reconstruída preservando linhas para incluir `declined`; novas tabelas `blocks`, `post_likes`, `direct_messages`, `user_privacy`, `admin_audit`, `report_evidence`; backfill de privacidade para usuários existentes. Backup automático antes da migração; `verify()` valida integridade/FKs.
 - **Frontend:** módulos nativos `social.js` (amigos, mensagens, privacidade, resumo da home), `admin.js` (dashboard, relatórios, usuários, auditoria, evidência), `setup.js`; `client.js` mantém sessão/CSRF/cache de API e abre o WebSocket social com reconexão e atualização de badges; `layout.js` adiciona Amigos/Mensagens/links legais; `home.js` adiciona Destaques da Semana e resumo de amigos; `gallery.js` mantém cartões acessíveis e modal com curtidas/comentários; `identity.js` integra área de amigos no perfil.
 - **Páginas estáticas:** `setup.html`, `terms.html`, `privacy.html` e `css/legal.css` seguem a identidade visual existente via `portal.css`/`blocks.css`; não há build, framework ou CDN.
-- **Operação:** dados continuam em SQLite local; SMTP opcional e caixa local permanecem como antes; logs JSON não registram senhas, tokens, palavras secretas nem DMs. O banco principal recebe as migrações pendentes (atualmente 005) ao reiniciar o servidor, com backup automático.
+- **Operação:** dados continuam em SQLite local; SMTP opcional e caixa local permanecem como antes; logs JSON não registram senhas, tokens, palavras secretas nem DMs. O banco principal recebe as migrações pendentes (atualmente até 007) ao reiniciar o servidor, com backup automático.
+- **Evidências de denúncias (0.8.1):** `revival/evidence.py` captura snapshot imutável e contexto limitado na transação do caso; `report_evidence` tem autor/data original/contexto e triggers de imutabilidade; `admin.py` expõe detalhe/contexto auditados e `admin.js` renderiza `CONTEÚDO DENUNCIADO` separado da justificativa, com estados e escape XSS.

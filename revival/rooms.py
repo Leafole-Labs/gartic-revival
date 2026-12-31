@@ -1,12 +1,15 @@
+import asyncio
 import json
 import secrets
 
 from . import system
-from .api import endpoint, integer, limit, nick, require, text
-from .engine import Match, Player
+from .api import Invalid, endpoint, integer, limit, nick, require, text
+from .engine import Match, Player, Spectator
 from .auth import digest
 from .migrate import key
 from .util import now
+
+MAX_SPECTATORS = 20
 
 ROOMS = """SELECT r.id,r.publicKey,r.name,r.owner,coalesce(p.nick,'Sistema') creator,r.kind,r.visibility,
 r.passwordHash IS NOT NULL protected,r.capacity,r.target,r.drawSec,r.intervalSec,r.difficulty,r.toolkit,r.revision,
@@ -20,7 +23,10 @@ def describe(c, row):
     match = c.s.games.get(row["publicKey"])
     row.update(themes=json.loads(row["themes"]), categories=json.loads(row["categories"]),
                editable=c.mod or row["owner"]==c.uid, phase=match.phase if match else "waiting",
-               joined=bool(match and match.admitted(c.session)))
+               joined=bool(match and match.admitted(c.session)),
+               spectating=bool(match and match.spectating(c.session)),
+               live=bool(match and match.players),
+               spectators=len(match.spectators) if match else 0)
     return row
 
 
@@ -139,11 +145,55 @@ async def join(c, d, code):
                     "Esta conta está na sala em outra sessão.",409)
             if c.uid not in match.players:
                 member = await c.db.write(admit)
+                spectator = match.spectators.pop(c.uid, None)
+                if spectator and spectator.ws:
+                    asyncio.create_task(spectator.ws.close(code=1000))
                 match.players[c.uid] = Player(c.uid,member,login,c.user,match.clock()+10,digest(c.session.secret))
                 c.s.games[code] = match
     if c.user:
         await c.s.notify_presence(c.uid)
     return {"publicKey":code}
+
+
+@endpoint("POST", "/rooms/{code}/spectate")
+async def spectate(c, d, code):
+    limit(c.s, ("spectate", c.ip), 60, 60)
+    room = await detail(c, d, code)
+    require(room["visibility"] == "public", "Só é possível assistir a salas públicas.", 403)
+    if room["joined"]:
+        raise Invalid("Você já está participando desta sala.", 409)
+    if room["protected"]:
+        limit(c.s, ("spectate-password", c.uid), 10, 60)
+        hashed = await c.one("SELECT passwordHash FROM rooms WHERE id=?", room["id"])
+        require(await c.s.passwords.verify(hashed["passwordHash"], text(d.get("password"), 128)),
+                "Senha da sala inválida", 403)
+    match = c.s.games.get(code)
+    require(match and match.players, "Não há partida em andamento nesta sala.", 404)
+    blocked = await c.rows("SELECT 1 FROM room_blocks WHERE room=? AND principal=? AND until>?",
+                           room["id"], c.uid, now())
+    require(not blocked, "Entrada bloqueada.", 403)
+    active = await c.rows("SELECT 1 FROM room_members WHERE principal=? AND leftAt IS NULL", c.uid)
+    require(not active, "Saia da sala anterior antes de assistir.", 409)
+    for other in c.s.games.values():
+        if other is not match and c.uid in other.spectators:
+            raise Invalid("Saia da sala anterior antes de assistir.", 409)
+    display = c.me["nick"] or "Visitante"
+    key = digest(c.session.secret)
+    async with match.lock:
+        if c.uid in match.players:
+            raise Invalid("Você já está participando desta sala.", 409)
+        existing = match.spectators.get(c.uid)
+        if existing:
+            existing.session_key = key
+            existing.nick = display
+            if not existing.ws:
+                existing.expires = match.clock() + 15
+        else:
+            require(len(match.spectators) < MAX_SPECTATORS, "Limite de espectadores atingido.", 409)
+            match.spectators[c.uid] = Spectator(c.uid, display, key, None, match.clock() + 15)
+    return {"publicKey": code, "spectator": True,
+            "room": {"name": room["name"], "phase": match.phase,
+                     "protected": room["protected"], "capacity": room["capacity"]}}
 
 
 @endpoint("POST","/rooms/{code}/leave")
@@ -155,6 +205,12 @@ async def leave(c, d, code):
     async with match.lock:
         await match.advance()
         uid = c.uid
+        if not kick and uid in match.spectators and match.spectators[uid].session_key == digest(c.session.secret):
+            spectator = match.spectators.pop(uid)
+            if spectator.ws:
+                asyncio.create_task(spectator.ws.close(code=1000))
+            await match.state()
+            return {"left": True}
         require(kick or match.admitted(c.session),"Sem acesso ao assento",403)
         if kick:
             require(c.mod or match.cfg["owner"]==uid,"Sem permissão",403)
@@ -180,5 +236,6 @@ async def archive(c,d,code):
                     await match.abort()
                 for uid in list(match.players):
                     await match.remove(uid,"closed")
+                await match.clear_spectators()
         else:
             await c.execute("UPDATE rooms SET archivedAt=? WHERE id=?",now(),room["id"])

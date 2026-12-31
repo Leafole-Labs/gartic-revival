@@ -60,10 +60,11 @@ def endpoint(method, path, access=None):
                                                        touch=method!="GET")
                 require(c.session, "Sessão expirada. Recarregue a página.", 401)
                 c.uid = c.session.principal
-                c.me = await c.one("""SELECT p.id,p.nick,p.kind,u.role,u.status FROM principals p
-                    LEFT JOIN users u ON p.id=u.id WHERE p.id=?""", c.uid)
+                c.me = await c.one("""SELECT p.id,p.nick,p.kind,u.role,u.status,u.canRestore
+                    FROM principals p LEFT JOIN users u ON p.id=u.id WHERE p.id=?""", c.uid)
                 c.user = c.me['status'] == 'active'
                 c.mod = c.user and c.me['role'] == 'moderator'
+                c.can_restore = bool(c.mod and c.me.get('canRestore'))
                 if access:
                     require(c.mod if access == "mod" else c.user, "Acesso restrito", 403)
                 if method == "GET":

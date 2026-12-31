@@ -9,7 +9,8 @@ export async function checkSession() {
   checking=true
   try {
     const current=await api('me')
-    if(current.id!==me.id || current.role!==me.role || current.nick!==me.nick && me.role)
+    if(current.id!==me.id || current.role!==me.role || current.canRestore!==me.canRestore
+       || current.nick!==me.nick && me.role)
       location.reload()
   } catch(error) {
     if(error.status===401) location.reload()
@@ -63,20 +64,62 @@ export async function refreshCounts(){
   if(!me?.role)return
   try{ updateBadges(await api('social/counts')) }catch(error){ if(error.status!==401) console.debug(error) }
 }
+const connectionStates = {}
+export function setConnection(source, state) {
+  connectionStates[source] = state
+  const node = document.getElementById('connectionStatus')
+  if (!node) return
+  const values = Object.values(connectionStates)
+  const status = values.includes('offline') ? 'offline'
+    : values.includes('reconnecting') ? 'reconnecting'
+    : values.includes('connecting') ? 'connecting' : 'online'
+  node.dataset.state = status
+  if (status === 'online') {
+    node.textContent = ''
+    node.hidden = true
+    return
+  }
+  node.textContent = status === 'reconnecting' ? 'Reconectando…'
+    : status === 'offline' ? 'Desconectado' : 'Conectando…'
+  node.hidden = false
+}
+export function backoffDelay(attempt, base = 500, cap = 15000) {
+  const exponential = Math.min(cap, base * 2 ** Math.min(Math.max(0, attempt), 10))
+  const jitter = 0.25
+  return Math.round(exponential * (1 - jitter + Math.random() * 2 * jitter))
+}
+let toastTimer
+export function toast(title, text) {
+  let node = document.getElementById('appToast')
+  if (!node) {
+    node = document.createElement('div')
+    node.id = 'appToast'
+    node.className = 'app-toast'
+    node.setAttribute('role', 'status')
+    node.setAttribute('aria-live', 'polite')
+    document.body.append(node)
+  }
+  node.innerHTML = `<b>${esc(title)}</b><span>${esc(text)}</span>`
+  node.classList.add('show')
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => node.classList.remove('show'), 6000)
+}
 export function connectSocial(handler){
   if(!me?.role)return ()=>{}
-  let ws, retry=500, stopped=false, ping
+  let ws=null, attempt=0, stopped=false, ping, timer
   function open(){
-    if(stopped)return
+    if(stopped || (ws && ws.readyState <= 1))return
+    setConnection('social','connecting')
     ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/ws/v1')
     ws.onopen=()=>ws.send(JSON.stringify({v:1,type:'sync',csrf}))
     ws.onmessage=({data})=>{
       let event
       try{ event=JSON.parse(data) }catch{ return }
       if(event.type==='ready'){
-        retry=500
+        attempt=0
+        setConnection('social','online')
         clearInterval(ping)
-        ping=setInterval(()=>{ if(ws.readyState===1) ws.send(JSON.stringify({v:1,type:'ping'})) },20000)
+        ping=setInterval(()=>{ if(ws?.readyState===1) ws.send(JSON.stringify({v:1,type:'ping'})) },20000)
       }else if(event.type==='social'){
         refreshCounts()
         try{ handler?.(event) }catch(error){ console.debug(error) }
@@ -84,13 +127,19 @@ export function connectSocial(handler){
     }
     ws.onclose=event=>{
       clearInterval(ping)
-      if(event.code===1008 && !stopped){ location.reload(); return }
-      if(!stopped){ setTimeout(open,retry); retry=Math.min(retry*2,10000) }
+      ws=null
+      if(stopped)return
+      if(event.code===1008){ location.reload(); return }
+      setConnection('social','reconnecting')
+      attempt += 1
+      clearTimeout(timer)
+      timer=setTimeout(open, backoffDelay(attempt))
     }
     ws.onerror=()=>{ try{ ws.close() }catch{} }
   }
+  window.addEventListener('online',()=>{ if(!stopped && !ws){ clearTimeout(timer); open() } })
   open()
-  return ()=>{ stopped=true; clearInterval(ping); try{ ws?.close() }catch{} }
+  return ()=>{ stopped=true; clearTimeout(timer); clearInterval(ping); try{ ws?.close() }catch{} }
 }
 export async function followFriend(userId, room){
   let password

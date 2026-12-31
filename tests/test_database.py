@@ -21,8 +21,8 @@ class DataTests(unittest.IsolatedAsyncioTestCase):
         async with Database(self.path) as db:
             self.assertEqual(await db.query("PRAGMA journal_mode"), [("wal",)])
             self.assertEqual(await db.query("PRAGMA foreign_keys"), [(1,)])
-            self.assertEqual(await db.query("SELECT count(*) FROM sqlite_master WHERE type='table'"), [(32,)])
-            self.assertEqual(await db.query("SELECT version FROM schema_migrations ORDER BY version"), [(1,),(2,),(3,),(4,),(5,)])
+            self.assertEqual(await db.query("SELECT count(*) FROM sqlite_master WHERE type='table'"), [(38,)])
+            self.assertEqual(await db.query("SELECT version FROM schema_migrations ORDER BY version"), [(1,),(2,),(3,),(4,),(5,),(6,),(7,)])
             self.assertEqual(await db.query("SELECT count(*) FROM words"), [(809,)])
             self.assertEqual(await db.query(
                 "SELECT count(*) FROM words w JOIN categories c ON c.id=w.category WHERE c.nameKey='minecraft' AND w.active"),
@@ -84,7 +84,7 @@ class DataTests(unittest.IsolatedAsyncioTestCase):
         for backup in backups:
             with closing(connect(backup, True)) as old_db:
                 versions.add(old_db.execute("SELECT max(version) FROM schema_migrations").fetchone()[0])
-        self.assertEqual(versions, {1, 2, 3, 4})
+        self.assertEqual(versions, {1, 2, 3, 4, 5, 6})
 
     async def test_serial_writes_and_lock(self):
         async with Database(self.path) as db:
@@ -101,7 +101,7 @@ class DataTests(unittest.IsolatedAsyncioTestCase):
         backups = []
         with closing(connect(self.path)) as db:
             migrate(db, lambda: None, directory)
-            (directory / "006.sql").write_text("CREATE TABLE bad(id INTEGER); INVALID;", encoding="utf8")
+            (directory / "008.sql").write_text("CREATE TABLE bad(id INTEGER); INVALID;", encoding="utf8")
             with self.assertRaises(sqlite3.Error):
                 migrate(db, lambda: backups.append(True), directory)
             self.assertEqual(backups, [True])

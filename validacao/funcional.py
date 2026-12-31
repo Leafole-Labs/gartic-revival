@@ -47,10 +47,10 @@ def verify(browser, origin, box):
     a.locator('#palette button').nth(7).click()
     paper_box = a.locator('#paper').bounding_box()
     a.mouse.click(paper_box['x'] + paper_box['width'] * 0.8, paper_box['y'] + paper_box['height'] * 0.8)
-    yellow = "(() => { const c=document.querySelector('#paper'), d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n=0; for(let i=0;i<d.length;i+=4) if(d[i]>220&&d[i+1]>180&&d[i+2]<80) n++; return n>1000 })()"
+    yellow = "() => { const c=document.querySelector('#paper'), d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n=0; for(let i=0;i<d.length;i+=4) if(d[i]>220&&d[i+1]>180&&d[i+2]<80) n++; return n>1000 }"
     a.wait_for_function(yellow)
     a.click('#undo')
-    a.wait_for_function("(() => { const c=document.querySelector('#paper'), d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n=0; for(let i=0;i<d.length;i+=4) if(d[i]>220&&d[i+1]>180&&d[i+2]<80) n++; return n<100 })()")
+    a.wait_for_function("() => { const c=document.querySelector('#paper'), d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n=0; for(let i=0;i<d.length;i+=4) if(d[i]>220&&d[i+1]>180&&d[i+2]<80) n++; return n<100 }")
     a.click('#redo')
     a.wait_for_function(yellow)
     a.click('#pencil')
