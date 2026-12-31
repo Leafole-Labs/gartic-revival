@@ -241,6 +241,18 @@ export async function adminPage() {
           ${actionBlock}
         </form>`
       }
+      if (row.kind === 'contact') {
+        return `<form class="admin-report" data-case="${row.id}" data-kind="contact" data-user="">
+          <section class="reported-content contact-case">
+            <h4>MENSAGEM DE CONTATO</h4>
+            <h3>#${esc(row.id)} — Contato — ${esc(row.state)}</h3>
+            <p class="content-meta"><b>Nome:</b> ${esc(row.contactName || '-')} • <b>E-mail:</b> ${esc(row.contactEmail || '-')}
+              ${row.createdAt ? `<br><small>Recebido em ${esc(date(row.createdAt))}${row.publicKey ? ` • Protocolo: ${esc(row.publicKey)}` : ''}</small>` : ''}</p>
+            <pre class="report-justification">${esc(row.body)}</pre>
+          </section>
+          ${actionBlock}
+        </form>`
+      }
       return `<form class="admin-report" data-case="${row.id}" data-kind="${esc(row.kind || 'case')}" data-user="${userTarget || ''}">
         <section class="reported-content">
           <h4>CONTEÚDO DO CASO</h4>

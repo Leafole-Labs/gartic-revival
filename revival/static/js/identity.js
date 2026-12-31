@@ -174,6 +174,7 @@ export function report(target,id,kind='report') {
 export async function moderation(page=1){
   const {rows,hasMore}=await api('cases?page='+page)
   const container=$('#cases')
+  const kindLabels={contact:'Contato',report:'Denúncia',suggest:'Sugestão',dispute:'Reclamação'}
   container.innerHTML=rows.length?'':'Fila vazia'
   for(const c of rows){
     const form=document.createElement('form')
@@ -182,10 +183,20 @@ export async function moderation(page=1){
     if(c.post||c.message||c.comment)actions.hide='Ocultar'
     if(c.proposedTerm)actions.addWord='Aprovar palavra'
     if(c.word)actions.disableWord='Desativar palavra'
-    form.innerHTML=`<h3>#${c.id} — ${esc(c.kind)}</h3><p>${esc(c.body)}</p>
-      <p>${esc(c.evidence||c.commentBody||c.title||c.proposedTerm||c.term||c.contactEmail||c.roomName||c.targetName)}</p>
-      <select name="action">${Object.entries(actions).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+    const controls=`<select name="action">${Object.entries(actions).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
       <input required name="reason" placeholder="Justificativa"><button class="gray">Registrar</button>`
+    if(c.kind==='contact'){
+      form.classList.add('contact-case')
+      form.innerHTML=`<h3>#${c.id} — Contato</h3>
+        <p><b>Nome:</b> ${esc(c.contactName||'-')} • <b>E-mail:</b> ${esc(c.contactEmail||'-')}</p>
+        <p><small>Recebido em ${esc(date(c.createdAt))} • Protocolo: ${esc(c.publicKey||'-')}</small></p>
+        <pre class="report-justification contact-message">${esc(c.body)}</pre>
+        ${controls}`
+    }else{
+      form.innerHTML=`<h3>#${c.id} — ${esc(kindLabels[c.kind]||c.kind)}</h3><p>${esc(c.body)}</p>
+        <p>${esc(c.evidence||c.commentBody||c.title||c.proposedTerm||c.term||c.roomName||c.targetName||'')}</p>
+        ${controls}`
+    }
     container.append(form)
     if(c.drawing){
       const picture=document.createElement('canvas')

@@ -551,7 +551,7 @@ async def queue(c, d):
         LEFT JOIN messages m ON m.id=c.message LEFT JOIN mural_posts p ON p.id=c.post
         LEFT JOIN comments cm ON cm.id=c.comment
         LEFT JOIN rooms r ON r.id=c.room LEFT JOIN principals a ON a.id=c.targetUser
-        LEFT JOIN words w ON w.id=c.word WHERE c.state='open' ORDER BY c.id LIMIT 21 OFFSET ?""", offset(d)))
+        LEFT JOIN words w ON w.id=c.word WHERE c.state='open' ORDER BY c.id DESC LIMIT 21 OFFSET ?""", offset(d)))
 
 
 @endpoint("POST", "/cases/{number}/resolve", "mod")

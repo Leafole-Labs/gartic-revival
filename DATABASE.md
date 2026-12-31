@@ -1,6 +1,15 @@
-# SQLite • modelo lógico e físico (atualizado para a versão 0.8.1 / schema 8)
+# SQLite • modelo lógico e físico (atualizado para a versão 0.8.1 / schema 9)
 
-**Estado atual (0.8.1):** schema **8**, **38 tabelas**, 809 termos (808 ativos) e 14 conquistas seed. As migrações 003 (Minecraft), 004 (amigos, bloqueios, curtidas, DMs, privacidade, auditoria e evidências), 005 (conta reservada SISTEMA), 006 (paleta, replays/eventos, conquistas, temporadas e `users.canRestore`), **007** (metadados/contexto e imutabilidade de `report_evidence`) e **008** (lixeira de desenhos) preservam os dados existentes e são aplicadas com backup automático antes da atualização.
+**Estado atual (0.8.1):** schema **9**, **39 tabelas**, 809 termos (808 ativos) e 14 conquistas seed. As migrações 003 (Minecraft), 004 (amigos, bloqueios, curtidas, DMs, privacidade, auditoria e evidências), 005 (conta reservada SISTEMA), 006 (paleta, replays/eventos, conquistas, temporadas e `users.canRestore`), **007** (metadados/contexto e imutabilidade de `report_evidence`), **008** (lixeira de desenhos) e **009** (exportação de dados pessoais) preservam os dados existentes e são aplicadas com backup automático antes da atualização.
+
+## Migração 009 (exportação de dados pessoais)
+
+|Coluna/objeto|Definição resumida|
+|---|---|
+|`data_exports`|`id PK`, `user → users`, `status` (`queued|processing|ready|failed|expired`), `progress` 0–100, `stage` (`queued|preparing|collecting|rendering|packaging|verifying|ready|failed|expired` ou `NULL`), `requestedAt`, `startedAt?`, `finishedAt?`, `expiresAt?`, `sizeBytes? ≥0`, `errorCode?` (≤60, sem conteúdo pessoal).|
+|`one_active_data_export`|Índice único parcial em `user` para `status IN ('queued','processing')`; impede duas exportações concorrentes da mesma conta.|
+|`ix_data_exports_user_requested`|Índice para listar o histórico recente por usuário/data decrescente.|
+|Retenção|O ZIP pronto expira em 24 horas; a limpeza remove o arquivo e marca `expired`, preservando apenas metadados mínimos da solicitação (sem conteúdo pessoal do ZIP). O ZIP fica em `data/exports/u{user}/e{id}.zip`, fora dos estáticos e com acesso apenas pelo proprietário autenticado.|
 
 ## Migração 008 (lixeira de desenhos)
 
@@ -35,6 +44,7 @@ Snapshots novos usam `{"version":2, "subjectType", "subjectId", "author", "publi
 |`achievements`|`id PK`, `code UNIQUE` (≤60), `category`, `title` (≤80), `description` (≤240), `metric` em `games_finished/drawings_created/correct_guesses/published_drawings/comments_created/friends_accepted`, `threshold ≥1`, `sortOrder`, `active` 0/1. Seed de 14 conquistas.|
 |`user_achievements`|PK `(user → users, achievement → achievements)`, `unlockedAt`; índice por usuário/data. PK impede desbloqueio duplicado; inserção via `INSERT OR IGNORE`.|
 |`seasons`|`id PK`, `kind` (`weekly|monthly`), `key UNIQUE`, `startsAt`, `endsAt > startsAt`, `state` (`active|closed`), `closedAt` (não nulo apenas se fechada), `createdAt`; índice único parcial `one_active_season(kind) WHERE state='active'` e índice por tipo/início. A pontuação sazonal é derivada de `scores`/`games` finalizados no intervalo, sem tabela de pontuação duplicada.|
+|`data_exports`|Fila e histórico mínimo das exportações de dados pessoais (migração 009): usuário, estado, progresso/etapa, datas de solicitação/início/fim/expiração, tamanho e código de erro seguro; nunca armazena conteúdo do ZIP, senhas ou caminhos internos.|
 
 A 006 também cria índices de replay e o histórico de temporadas; triggers não são usados, a integridade transacional fica no serviço/escritor serial. O replay é gravado na mesma transação do fechamento da rodada; o abortamento grava estado `interrupted`; rodadas abertas reconciliadas na inicialização recebem replay interrompido sem eventos recuperáveis. A restauração administrativa valida `schema_migrations`/checksums, `PRAGMA integrity_check`, `PRAGMA foreign_key_check` e o administrador atual antes de trocar o banco em uso com backup de segurança.
 

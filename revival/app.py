@@ -11,7 +11,8 @@ from .routes import routes
 from .services import SERVICES, Services
 from .util import log, origin_matches, request_origin, wildcard_host
 from .websocket import socket
-from . import accounts, rooms, community, social, admin, palette, achievements, seasons, backups, replays
+from . import accounts, rooms, community, social, admin, palette, achievements, seasons, backups, replays, exports
+from .exports import ExportManager
 from .api import routes as api_routes
 from . import static_cache
 from .engine import timers
@@ -91,6 +92,8 @@ async def lifecycle(app):
                 await runner(service)
             except Exception as exc:
                 log("startup_jobs_failed", job=job, kind=type(exc).__name__)
+        service.exports = ExportManager(service)
+        await service.exports.start()
         task = asyncio.create_task(maintenance(service))
         ticker = asyncio.create_task(timers(service))
         log("started", origin=service.settings.origin)
@@ -103,6 +106,7 @@ async def lifecycle(app):
                 await ticker
             with suppress(asyncio.CancelledError):
                 await task
+            await service.exports.stop()
     log("stopped")
 
 

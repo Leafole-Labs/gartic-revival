@@ -39,6 +39,9 @@ dialog dd,#log,#cases,#players { overflow-wrap:anywhere }
 #palette button[aria-pressed=true] { outline:2px solid #00528a; z-index:1 }
 #mine,#trash { text-align:center }
 #mine>div,#trash>div,#cases form { padding:10px; border-bottom:1px dotted #999 }
+#cases form.contact-case { margin:8px 0; padding:10px 12px; border:1px solid #8dbcd6; border-left:4px solid #007abb; border-radius:4px; background:linear-gradient(#fff,#eef7fc) }
+#cases form.contact-case h3 { margin:0 0 6px; color:#00528a }
+.contact-case .contact-message { background:#fff; border-color:#b9d2e2 }
 .counter b { display:inline-block; font-size:21px; background:linear-gradient(#003769,#004780 50%,#005691 51%); padding:2px 6px; margin-right:2px; border-radius:4px; box-shadow:inset 0 1px 3px #002545,0 1px #6cc2ff }
 .counter b:last-child { margin-right:8px }
 .tabs,.actions,.search,.topics { display:flex; align-items:center; gap:6px }
@@ -213,6 +216,19 @@ dt { font-weight:bold }
 #privacyForm label>span:last-child { text-align:left }
 #privacyForm .privacy-help { text-align:center }
 #privacySettings .fields>label:not(.accept) { grid-template-columns:240px minmax(0,1fr); text-align:left }
+.export-panel { margin-top:22px; padding-top:4px; border-top:1px dotted #aaa }
+.export-panel>p { line-height:1.55 }
+.export-status { margin:10px 0; padding:10px 12px; border:1px solid #b8c7d1; border-left:4px solid #007abb; border-radius:4px; background:linear-gradient(#fff,#eef7fc); line-height:1.5 }
+.export-status.state-ready { border-color:#8ab992; border-left-color:#2e8b3c; background:linear-gradient(#fff,#eaf7ec) }
+.export-status.state-failed,.export-status.state-expired { border-color:#d9b36a; border-left-color:#c08612; background:#fff8e4 }
+.export-status p { margin:4px 0 }
+.export-state { font-size:14px }
+.export-progress { margin-left:6px; padding:1px 7px; border-radius:9px; background:#007abb; color:#fff; font:bold 11px Arial }
+.export-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:10px 0 }
+.export-actions button[disabled] { opacity:.65; cursor:default }
+.export-note { margin:10px 0; padding:10px 12px; border:1px dotted #999; border-radius:4px; background:#fff; line-height:1.5; font-size:13px }
+.export-note b { display:block; margin-bottom:3px; color:#00528a; font:bold 15px var(--din); text-transform:uppercase }
+.export-error { color:#9c2816; font-weight:bold }
 .admin-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-bottom:10px }
 .admin-stat { background:linear-gradient(#fff,#e9eef2); border:1px solid #b8c7d1; border-radius:5px; padding:10px 6px; text-align:center; box-shadow:0 1px 2px #0002 }
 .admin-stat b { display:block; font:bold 25px var(--din); color:#0069a7 }
@@ -230,6 +246,9 @@ dt { font-weight:bold }
 .admin-report h4 { font:bold 13px var(--din); color:#0069a7; text-transform:uppercase; margin:0 0 6px; border-bottom:1px dotted #b5c9d6; padding-bottom:3px; letter-spacing:.2px }
 .reported-content { border:2px solid #007abb; background:linear-gradient(#f8fcff,#eaf7fe); border-radius:5px; padding:9px 10px; margin:0 0 8px }
 .reported-content > h4 { color:#00528a; font-size:16px; border-bottom:1px solid #9cc7df; margin-bottom:6px }
+.reported-content.contact-case { border-color:#d9a12b; background:linear-gradient(#fffdf7,#fff4d6) }
+.reported-content.contact-case > h4 { color:#7a5200; border-bottom-color:#e3c47a }
+.reported-content.contact-case .report-justification { background:#fff; border-color:#d9c18a }
 .content-meta { font-size:12px; line-height:1.75; overflow-wrap:anywhere; margin:0 0 6px }
 .content-status { display:inline-block; padding:1px 7px; border-radius:9px; font:bold 10px Arial; text-transform:uppercase; border:1px solid #aaa; background:#eee; color:#555; margin-right:4px }
 .status-available { background:#e5f6e7; border-color:#77b67f; color:#215c2a }

@@ -145,10 +145,27 @@ export async function friendsSummary() {
   bindSocialRefresh(load)
 }
 
+let exportPollTimer = null
+
+function clearExportPolling() {
+  if (exportPollTimer) {
+    clearInterval(exportPollTimer)
+    exportPollTimer = null
+  }
+}
+
 export async function privacyPage() {
   const root = $('#privacySettings')
   if (!root || !me.role) return
-  const [privacy, info] = await Promise.all([api('privacy'), api('privacy/options')])
+  clearExportPolling()
+  const [privacy, info, exports] = await Promise.all([api('privacy'), api('privacy/options'), api('exports')])
+  const exportLabels = {
+    queued: 'Na fila',
+    processing: 'Em processamento',
+    ready: 'Disponível para download',
+    failed: 'Falhou',
+    expired: 'Expirada',
+  }
   const labels = {
     friendRequests: {everyone: 'Todos', friendsOfFriends: 'Amigos em comum', nobody: 'Ninguém'},
     directMessages: {everyone: 'Todos', friends: 'Somente amigos', nobody: 'Ninguém'},
@@ -165,7 +182,92 @@ export async function privacyPage() {
     <p class="privacy-help">${esc(info.descriptions.directMessages)}</p>
     <button class="orange">Salvar preferências</button>
   </form>
-  <p><small>Privacidade e bloqueio são mecanismos independentes: as opções acima controlam o que outras pessoas podem ver ou iniciar; bloquear alguém é feito na página <a href="/amigos/">Amigos</a> ou no perfil.</small></p>`
+  <p><small>Privacidade e bloqueio são mecanismos independentes: as opções acima controlam o que outras pessoas podem ver ou iniciar; bloquear alguém é feito na página <a href="/amigos/">Amigos</a> ou no perfil.</small></p>
+  <section class="export-panel" id="dataExport" aria-labelledby="exportTitle">
+    <h3 id="exportTitle">Exportar meus dados</h3>
+    <p>Baixe uma cópia dos seus dados pessoais e conteúdos no Re:Art. O arquivo inclui informações da sua conta, perfil, desenhos e outros conteúdos disponíveis para exportação.</p>
+    <div id="exportStatus" class="export-status" role="status" aria-live="polite"></div>
+    <div id="exportActions" class="export-actions"></div>
+    <div class="export-note"><b>O arquivo inclui</b>
+      Informações da conta, perfil e configurações de privacidade; preferências e paleta; desenhos em PNG e os dados originais das operações; galeria offline; publicações e comentários próprios; mensagens privadas e de sala da própria conta; amizades, conquistas, temporadas e replays autorais; versão HTML do perfil para abrir sem internet; manifesto e checksums SHA-256.
+    </div>
+    <p><small>Aviso: o arquivo pode conter informações pessoais e deve ser armazenado com cuidado. A exportação é privada, fica disponível por 24 horas e depois é removida automaticamente.</small></p>
+  </section>`
+  function formatSize(bytes) {
+    if (!bytes) return '0 B'
+    if (bytes >= 1048576) return `${(bytes / 1048576).toFixed(1)} MiB`
+    if (bytes >= 1024) return `${Math.ceil(bytes / 1024)} KiB`
+    return `${bytes} B`
+  }
+  function bindExportRequest() {
+    const button = $('#requestExport')
+    if (!button) return
+    button.onclick = act(async () => {
+      button.disabled = true
+      try {
+        const result = await api('exports', {})
+        renderExport(result.export)
+        if (['queued', 'processing'].includes(result.export.status)) startExportPolling(result.export.id)
+      } catch (error) {
+        button.disabled = false
+        const status = $('#exportStatus')
+        if (status) status.innerHTML = `<p class="export-error">${esc(error.message || 'Não foi possível solicitar a exportação.')}</p>`
+      }
+    })
+  }
+  function startExportPolling(exportId) {
+    clearExportPolling()
+    exportPollTimer = setInterval(async () => {
+      if (!document.body.contains($('#dataExport'))) { clearExportPolling(); return }
+      try {
+        const data = await api('exports/' + exportId)
+        if (!document.body.contains($('#dataExport'))) { clearExportPolling(); return }
+        renderExport(data.export)
+        if (!['queued', 'processing'].includes(data.export.status)) clearExportPolling()
+      } catch (error) {
+        clearExportPolling()
+      }
+    }, 2000)
+  }
+  function renderExport(latest) {
+    const statusBox = $('#exportStatus')
+    const actions = $('#exportActions')
+    if (!statusBox || !actions) return
+    if (!latest) {
+      statusBox.className = 'export-status state-none'
+      statusBox.innerHTML = `<p class="export-state"><b>Status:</b> Não solicitada</p>
+        <p class="privacy-help">Nenhuma exportação foi solicitada ainda.</p>`
+      actions.innerHTML = '<button type="button" class="orange" id="requestExport">Solicitar exportação</button>'
+      bindExportRequest()
+      return
+    }
+    const status = latest.status
+    statusBox.className = 'export-status state-' + status
+    const lines = [`<p class="export-state"><b>Status:</b> ${esc(exportLabels[status] || status)}`
+      + (status === 'processing' ? ` <span class="export-progress">${esc(latest.progress)}% — ${esc(latest.stageLabel || '')}</span>` : '') + '</p>']
+    if (latest.finishedAt) lines.push(`<p class="privacy-help">Última exportação: ${esc(date(latest.finishedAt))}</p>`)
+    else lines.push(`<p class="privacy-help">Solicitada em: ${esc(date(latest.requestedAt))}</p>`)
+    if (status === 'queued') lines.push('<p class="privacy-help">Sua solicitação está aguardando a vez de ser processada.</p>')
+    if (status === 'processing') lines.push('<p class="privacy-help">O arquivo está sendo montado em segundo plano. Esta página atualiza o estado automaticamente.</p>')
+    if (status === 'ready') {
+      lines.push(`<p class="privacy-help">Arquivo pronto (${esc(formatSize(latest.sizeBytes))})${latest.expiresAt ? ` · disponível até ${esc(date(latest.expiresAt))}` : ''}.</p>`)
+    }
+    if (status === 'failed') lines.push(`<p class="export-error">${esc(latest.error || 'Não foi possível gerar a exportação.')}</p>`)
+    if (status === 'expired') lines.push('<p class="privacy-help">O arquivo expirou e foi removido por segurança. Solicite uma nova exportação para gerar outro.</p>')
+    statusBox.innerHTML = lines.join('')
+    if (status === 'ready' && latest.downloadUrl) {
+      actions.innerHTML = `<a class="orange export-download" href="${esc(latest.downloadUrl)}" download="${esc(latest.downloadName || 'reart-export.zip')}">Baixar exportação</a>
+        <button type="button" class="gray" id="requestExport">Solicitar nova exportação</button>`
+      bindExportRequest()
+    } else if (status === 'queued' || status === 'processing') {
+      actions.innerHTML = '<button type="button" class="orange" disabled>Exportação em andamento</button>'
+    } else {
+      actions.innerHTML = `<button type="button" class="orange" id="requestExport">${status === 'failed' ? 'Tentar novamente' : 'Solicitar exportação'}</button>`
+      bindExportRequest()
+    }
+  }
+  renderExport(exports.latest)
+  if (exports.latest && ['queued', 'processing'].includes(exports.latest.status)) startExportPolling(exports.latest.id)
   submit($('#privacyForm'), async () => {
     const form = $('#privacyForm')
     const data = {}
