@@ -14,7 +14,7 @@ Monólito Python 3.12+ com aiohttp, SQLite obrigatório (WAL, `synchronous FULL`
 |Conta e sessão|Cadastro com ativação imediata (sem verificação de e-mail), recuperação de senha por link na caixa local ou por SMTP quando `GARTIC_EMAIL=YES`, login, logout, perfil editável, avatar PNG até 256 px, sessões com digest, expiração absoluta/inatividade, revogação, CSRF/Origin e cookies `Secure` em produção; contas legadas `pending` são ativadas automaticamente no primeiro login|
 |Salas|26 salas padrão com catálogo de 26 temas/780 termos, salas criadas, públicas/privadas com senha Argon2id, lotação atômica 2–12, edição de sala vazia, arquivamento, link, bloqueio de kick por 10 min, reserva de 10 s e tolerância de queda de 30 s|
 |Partida|Motor autoritativo no servidor: espera, contagem, desenho, intervalo, resultado e gravação pendente; sorteio sem repetição, 5 ciclos ou meta, pontuação 10–20/5, chat e palpites normalizados, ferramentas básicas/completas, resposta privada, segredo só ao desenhista/revelação, reconexão com snapshot, até 12 participantes, espectadores|
-|Desenho|Canvas 640×480 com Pointer Events, 20 cores, 5 espessuras, borracha, desfazer/limpar quando completo, prática livre sem conta, exportação PNG, salvamento privado, reabertura de cópia e publicação|
+|Desenho|Canvas 640×480 com Pointer Events, 20 cores, 5 espessuras, lápis, borracha, **balde de tinta (flood fill)**, desfazer/limpar quando completo, prática livre sem conta, exportação PNG, salvamento privado, reabertura de cópia e publicação|
 |Comunidade|Perfis públicos/privados, ranking por pontos/vitórias em UTC (dia/semana/mês/ano/geral), tema vs. agregado, murais Livre e do Jogo, busca de nicks e desenhos, retirada/republicação, denúncias de usuário/mensagem/post/sala, sugestão/disputa de palavras, contato anônimo e fila de moderação com hide, disable, addWord, disableWord, reject e resolve|
 |Operação|Configuração por ambiente ou arquivo `.env` opcional na raiz (ambiente tem prioridade), escuta padrão em `0.0.0.0` (aceita `127.0.0.1`/`localhost`/IP local/`0.0.0.0` com validação same-origin; `REVIVAL_HOST=127.0.0.1` restringe ao PC), diretórios privados (`umask 077` no POSIX), backup consistente com WAL, restauração para arquivo novo, manutenção de expirados, logs JSON sem segredos, `REVIVAL_TRUSTED_PROXY` opcional para proxy reverso conhecido, `GARTIC_EMAIL=YES` com SMTP opcional (`GARTIC_EMAIL_SMTP_*`)|
 |Interface|Identidade visual histórica reconstruída, responsiva de 360 a 1366 px, navegação por teclado, modais nativos com Escape/foco, validação local, estados de carregamento/vazio/erro e Escape em menus|
@@ -25,7 +25,7 @@ Monólito Python 3.12+ com aiohttp, SQLite obrigatório (WAL, `synchronous FULL`
 
 ### 2.1 Suíte automatizada final
 
-**67 testes executados, 67 aprovados, 0 falhas, 0 erros**, com `-W error`, em 152,018 s no projeto principal e 147,688 s na instalação limpa temporária.
+**67 testes executados, 67 aprovados, 0 falhas, 0 erros**, com `-W error`, em 100,589 s no projeto principal e 147,688 s na instalação limpa temporária.
 
 |Arquivo|Testes|Escopo|
 |---|---:|---|

@@ -19,8 +19,10 @@ def validate(ops):
     for stroke in ops:
         require(isinstance(stroke, list) and len(stroke) == 3)
         require(type(stroke[0]) is int and 0 <= stroke[0] < 20)
-        require(type(stroke[1]) is int and stroke[1] in WIDTHS)
+        require(type(stroke[1]) is int and (stroke[1] in WIDTHS or stroke[1] == 0))
         points(stroke[2], 20000)
+        if stroke[1] == 0:
+            require(len(stroke[2]) == 1)
         count += len(stroke[2])
     data = json.dumps(ops, separators=(',', ':')).encode()
     require(count <= 20000 and len(data) <= 524288)

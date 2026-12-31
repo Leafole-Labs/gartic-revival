@@ -32,6 +32,7 @@ dialog dd,#log,#cases,#players { overflow-wrap:anywhere }
 #studio { text-align:center }
 #paper { touch-action:none; cursor:crosshair; width:100% }
 #brush .gray { height:32px; padding:0 8px }
+#brush button[aria-pressed=true] { background:#007abb; color:#fff; border-color:#00528a }
 #palette { display:flex; flex-wrap:wrap; justify-content:center; padding-top:6px }
 #palette button { padding:3px; border:1px solid #aaa }
 #palette canvas { display:block }

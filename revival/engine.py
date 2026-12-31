@@ -321,12 +321,24 @@ class Match:
 
     async def draw(self, p, action, event):
         require(self.phase == "drawing" and p.uid == self.artist, "Não é sua vez")
-        expected = {"begin":{"color","width","points"},"points":{"points"}}.get(action,set())
+        expected = {"begin":{"color","width","points"},"points":{"points"},
+                    "fill":{"color","points"}}.get(action,set())
         require(set(event)==expected|{"v","type","seq","round"})
         limit(self.service, ("pen",p.uid), 40, 1)
         size = len(json.dumps(event))
         require(self.bytes+size<=524288, "Limite do quadro")
-        if action in ("begin","points"):
+        if action == "fill":
+            batch = event.get("points")
+            require(isinstance(batch, list) and len(batch) == 1)
+            require(self.strokes < 500)
+            require(self.point_count + 1 <= 20000)
+            stroke = [event.get("color"), 0, batch]
+            validate([stroke])
+            self.board.append(stroke)
+            self.strokes += 1
+            self.point_count += 1
+            self.pen = False
+        elif action in ("begin","points"):
             batch = event.get("points")
             points(batch,32)
             require(self.point_count+len(batch)<=20000)
@@ -363,7 +375,8 @@ class Match:
             require(type(seq) is int and p.sequence < seq < 2**53 and type(action) is str)
             require(set(msg) <= {"v","seq","type","round"} |
                     ({"text"} if action in ("chat","guess") else
-                     {"color","width","points"} if action in ("begin","points") else set()))
+                     {"color","width","points"} if action in ("begin","points") else
+                     {"color","points"} if action == "fill" else set()))
             p.sequence = seq
             if action not in ("begin","points","end","undo","clear"):
                 limit(self.service,("control",uid),10,1)
@@ -408,7 +421,7 @@ class Match:
                             await self.state()
                     await self.send(p,dict(type="answer",correct=bool(score)))
                 else:
-                    require(action in ("begin","points","end","clear","undo"))
+                    require(action in ("begin","points","fill","end","clear","undo"))
                     await self.draw(p,action,msg)
 
 
