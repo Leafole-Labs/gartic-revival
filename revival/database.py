@@ -139,7 +139,7 @@ class Database:
     async def query(self, sql, params=()):
         return await asyncio.get_running_loop().run_in_executor(self.readers, self._query, sql, params)
 
-    async def records(self, sql, params):
+    async def records(self, sql, params=()):
         def read():
             with closing(connect(self.path, True)) as db:
                 db.row_factory = sqlite3.Row

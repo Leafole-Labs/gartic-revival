@@ -88,8 +88,8 @@ export async function lobby() {
     let result
     try {result=await api('rooms')}
     catch(error){
-      if(current===version)$('#lobbyStatus').textContent='Lista desatualizada. Use Atualizar para tentar novamente.'
-      throw error
+      if(current===version)$('#lobbyStatus').textContent='Não foi possível atualizar a lista de salas agora. O conteúdo exibido pode estar desatualizado.'
+      return
     }
     if(current!==version)return
     $('#lobbyStatus').textContent=''

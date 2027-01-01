@@ -34,16 +34,29 @@ export const fail = error => message('Aviso',error.message)
 export function act(fn) {
   return (...args) => Promise.resolve().then(()=>fn(...args)).catch(fail)
 }
+const API_TIMEOUT = 8000
 export async function api(path, data, method=data===undefined?'GET':'POST') {
   const file = data instanceof File
-  const response = await fetch('/api/v1/'+path,{
-    method, headers:{'Content-Type':file?'application/octet-stream':'application/json','X-CSRF':csrf||''},
-    body:file?data:JSON.stringify(data)
-  })
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), API_TIMEOUT)
+  let response
+  try {
+    response = await fetch('/api/v1/'+path,{
+      method, headers:{'Content-Type':file?'application/octet-stream':'application/json','X-CSRF':csrf||''},
+      body:file?data:JSON.stringify(data), signal:controller.signal
+    })
+  } catch (error) {
+    if (error?.name === 'AbortError')
+      throw Object.assign(new Error('Tempo esgotado ao carregar. Tente novamente.'),{status:0,timeout:true})
+    throw Object.assign(new Error('Não foi possível conectar ao servidor.'),{status:0})
+  } finally {
+    clearTimeout(timer)
+  }
   if (response.ok && ['sessions','session','resets/confirm','me'].includes(path) && method!=='GET')
     sessions?.postMessage('changed')
   if (response.status===204) return {}
-  const result = await response.json()
+  let result = {}
+  try { result = await response.json() } catch { result = {} }
   if (!response.ok) {
     if (me && response.status===401 && path!=='sessions') location.reload()
     throw Object.assign(new Error(result.error || 'Falha na comunicação'),{status:response.status})

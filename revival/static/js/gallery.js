@@ -138,18 +138,59 @@ async function renderGallery(container, rows, max = 20, emptyMessage = 'Sem dese
   }
 }
 
+function unavailableNotice(container, message) {
+  if (container.querySelector('.load-status')) return
+  const notice = document.createElement('p')
+  notice.className = 'load-status'
+  notice.setAttribute('role', 'status')
+  notice.textContent = message
+  container.append(notice)
+}
+
 export async function gallery(container, filter = {}, max = 20, page = 1) {
-  container.textContent = 'Carregando desenhos…'
-  const {rows, hasMore} = await api('posts?' + new URLSearchParams({...filter, page}))
-  await renderGallery(container, rows, max)
-  if (max === 20) pager(container, page, hasMore, next => gallery(container, filter, max, next))
+  const fallback = container.innerHTML
+  container.setAttribute('aria-busy', 'true')
+  if (!fallback) container.textContent = 'Carregando desenhos…'
+  let data
+  try {
+    data = await api('posts?' + new URLSearchParams({...filter, page}))
+  } catch (error) {
+    container.removeAttribute('aria-busy')
+    if (fallback) {
+      if (!container.innerHTML.trim()) container.innerHTML = fallback
+      unavailableNotice(container, 'Não foi possível atualizar os desenhos agora. O conteúdo disponível continua visível.')
+    } else {
+      container.innerHTML = '<p class="load-status" role="status">Não foi possível carregar os desenhos agora.</p>'
+    }
+    return false
+  }
+  container.removeAttribute('aria-busy')
+  await renderGallery(container, data.rows, max)
+  if (max === 20) pager(container, page, data.hasMore, next => gallery(container, filter, max, next))
+  return true
 }
 
 export async function highlights(container) {
-  container.textContent = 'Carregando destaques…'
-  const {rows, criteria} = await api('highlights')
-  if (criteria) container.dataset.criteria = criteria
-  await renderGallery(container, rows, 6, 'Ainda não há destaques esta semana. Publique um desenho e receba curtidas para participar.')
+  const fallback = container.innerHTML
+  container.setAttribute('aria-busy', 'true')
+  if (!fallback) container.textContent = 'Carregando destaques…'
+  let data
+  try {
+    data = await api('highlights')
+  } catch (error) {
+    container.removeAttribute('aria-busy')
+    if (fallback) {
+      if (!container.innerHTML.trim()) container.innerHTML = fallback
+      unavailableNotice(container, 'Não foi possível atualizar os destaques agora. O conteúdo disponível continua visível.')
+    } else {
+      container.innerHTML = '<p class="load-status" role="status">Não foi possível carregar os destaques agora.</p>'
+    }
+    return false
+  }
+  container.removeAttribute('aria-busy')
+  if (data.criteria) container.dataset.criteria = data.criteria
+  await renderGallery(container, data.rows, 6, 'Ainda não há destaques esta semana. Publique um desenho e receba curtidas para participar.')
+  return true
 }
 
 export async function mine(page = 1) {
@@ -237,25 +278,45 @@ export async function trashPage(page = 1) {
 }
 
 export async function ranking(root, compact = false) {
+  const fallback = root.innerHTML
   root.innerHTML = `<div id="last"></div><h3>Ranking</h3>
     <form id="rank"><select name="metric" aria-label="Ordem"><option value="points">Pontos</option><option value="wins">Vitórias</option></select>
     <select name="period" aria-label="Período"><option value="day">Dia</option><option value="week">Semana</option><option value="month">Mês</option><option value="year">Ano</option><option value="all">Geral</option></select>
     <select aria-label="Tema" name="category"><option value="0">Todos os temas</option>${categoryOptions()}</select>
     <input name="q" placeholder="Nick"><button>Filtrar</button></form>
-    <div id="rankingRows"></div>${compact ? '<a href="/rank/dia/">Ver rank completo</a>' : ''}`
+    <div id="rankingRows"><p>Carregando ranking…</p></div>${compact ? '<a href="/rank/dia/">Ver rank completo</a>' : ''}`
   let revision = 0
-  async function load(page = 1) {
+  async function load(page = 1, initial = false) {
     const requested = ++revision
-    const {rows, winner, hasMore} = await api('ranking?' + new URLSearchParams({...values($('#rank')), page}))
-    if (requested !== revision) return
+    let data
+    try {
+      data = await api('ranking?' + new URLSearchParams({...values($('#rank')), page}))
+    } catch (error) {
+      if (requested !== revision) return false
+      if (initial && fallback) {
+        root.innerHTML = fallback
+        const notice = document.createElement('p')
+        notice.className = 'load-status'
+        notice.setAttribute('role', 'status')
+        notice.textContent = 'Não foi possível atualizar o ranking agora. O conteúdo disponível continua visível.'
+        root.append(notice)
+      } else {
+        const dest = $('#rankingRows')
+        if (dest) dest.innerHTML = '<p class="load-status" role="status">Não foi possível atualizar o ranking agora.</p>'
+      }
+      return false
+    }
+    if (requested !== revision) return false
+    const {rows, winner, hasMore} = data
     $('#last').innerHTML = winner ? '<h3>Último vencedor</h3>' + profileLink(winner) : ''
     const dest = $('#rankingRows')
     dest.innerHTML = rows.length ? `<ol start="${(page - 1) * 20 + 1}">${rows.slice(0, compact ? 15 : 20).map(r => `<li><span>${r.points} pts • ${r.wins} vit.</span>${profileLink(r.nick)}</li>`).join('')}</ol>` : '<p>Sem resultados neste filtro.</p>'
-    if (!compact) pager(dest, page, hasMore, load)
+    if (!compact) pager(dest, page, hasMore, next => load(next))
+    return true
   }
   submit($('#rank'), () => load())
   $('#rank').onchange = act(() => load())
-  await load()
+  await load(1, true)
 }
 
 export async function search(form, page = 1) {

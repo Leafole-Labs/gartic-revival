@@ -89,7 +89,23 @@ export function account(){
 }
 
 export async function profile(login){
-  const user=await api('users/'+encodeURIComponent(login))
+  let user
+  try {
+    user=await api('users/'+encodeURIComponent(login))
+  } catch(error) {
+    const article=$('article')
+    if(article?.dataset.ssr==='1'){
+      if(!article.querySelector('.load-status')){
+        const notice=document.createElement('p')
+        notice.className='load-status'
+        notice.setAttribute('role','status')
+        notice.textContent='Não foi possível atualizar o perfil agora. O conteúdo disponível continua visível.'
+        article.prepend(notice)
+      }
+      return
+    }
+    throw error
+  }
   const own=user.id===me.id
   const roomText=user.room?(user.room.private?'Em uma sala privada':`Em uma sala: ${esc(user.room.name)} (${user.room.occupied}/${user.room.capacity})`):''
   function friendArea(){

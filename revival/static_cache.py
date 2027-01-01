@@ -39,17 +39,34 @@ def load_assets(static=STATIC):
     return assets
 
 
-def versioned_page(request, filename):
+def versioned_assets(request, text):
     assets = request.app.get(ASSETS, {})
-    text = (STATIC / filename).read_text(encoding="utf8")
     def replace(match):
         attr, relative = match.group(1), match.group(2)
         asset = assets.get(relative)
         if not asset:
             return match.group(0)
         return f'{attr}="/static/{relative}?v={asset["etag"][:12]}"'
-    text = re.sub(r'(src|href)="/static/([^"?#]+)"', replace, text)
-    return web.Response(text=text, content_type="text/html", headers={"Cache-Control": "no-store"})
+    return re.sub(r'(src|href)="/static/([^"?#]+)"', replace, text)
+
+
+def versioned_page(request, filename, *, head_extra="", replacements=None, cache="no-store", status=200):
+    text = (STATIC / filename).read_text(encoding="utf8")
+    for old, new in (replacements or {}).items():
+        text = text.replace(old, new)
+    if head_extra:
+        text = text.replace("</head>", head_extra + "\n</head>", 1)
+    text = versioned_assets(request, text)
+    headers = {"Cache-Control": cache}
+    if cache.startswith("public"):
+        etag = '"' + hashlib.sha256(text.encode("utf8")).hexdigest()[:32] + '"'
+        headers["ETag"] = etag
+        incoming = request.headers.get("If-None-Match")
+        if incoming:
+            tokens = [token.strip() for token in incoming.split(",")]
+            if "*" in tokens or etag in tokens or f"W/{etag}" in tokens:
+                return web.Response(status=304, headers=headers)
+    return web.Response(text=text, content_type="text/html", status=status, headers=headers)
 
 
 async def asset_response(request):

@@ -11,7 +11,21 @@ const METRIC_LABELS = {
 export async function achievementsPage() {
   const root = $('#achievements')
   if (!root) return
-  const data = await api('achievements')
+  const fallback = root.innerHTML
+  let data
+  try {
+    data = await api('achievements')
+  } catch (error) {
+    if (!fallback.trim()) root.innerHTML = '<p class="load-status" role="status">Não foi possível carregar as conquistas agora.</p>'
+    if (!root.querySelector('.load-status')) {
+      const notice = document.createElement('p')
+      notice.className = 'load-status'
+      notice.setAttribute('role', 'status')
+      notice.textContent = 'Não foi possível atualizar as conquistas agora. O conteúdo disponível continua visível.'
+      root.prepend(notice)
+    }
+    return false
+  }
   const groups = new Map()
   for (const row of data.rows) {
     if (!groups.has(row.category)) groups.set(row.category, [])
@@ -25,6 +39,7 @@ export async function achievementsPage() {
         <p>${esc(row.description)}</p>
         <small>${row.unlocked ? `Desbloqueada em ${esc(date(row.unlockedAt))}` : `Meta: ${esc(METRIC_LABELS[row.metric] || row.metric)} — ${row.threshold}`}</small>
       </article>`).join('')}</div>`).join('')}`
+  return true
 }
 
 function seasonLabel(season) {
@@ -37,6 +52,7 @@ function seasonLabel(season) {
 export async function seasonsPage() {
   const root = $('#seasonsPage')
   if (!root) return
+  const fallback = root.innerHTML
   let kind = 'weekly', seasonId = null, page = 1, query = ''
   root.innerHTML = `<div class="season-toolbar">
       <label>Período <select id="seasonKind"><option value="weekly">Semanal</option><option value="monthly">Mensal</option></select></label>
@@ -85,7 +101,21 @@ export async function seasonsPage() {
   $('#seasonKind').onchange = act(() => { kind = $('#seasonKind').value; return loadSeasons() })
   $('#seasonChoice').onchange = act(() => { seasonId = Number($('#seasonChoice').value); return loadRanking(1) })
   submit($('#seasonSearch'), async values => { query = (values.q || '').trim(); await loadRanking(1) })
-  await loadSeasons()
+  try {
+    await loadSeasons()
+  } catch (error) {
+    if (fallback.trim()) root.innerHTML = fallback
+    else root.innerHTML = '<p class="load-status" role="status">Não foi possível carregar as temporadas agora.</p>'
+    if (!root.querySelector('.load-status')) {
+      const notice = document.createElement('p')
+      notice.className = 'load-status'
+      notice.setAttribute('role', 'status')
+      notice.textContent = 'Não foi possível atualizar as temporadas agora. O conteúdo disponível continua visível.'
+      root.prepend(notice)
+    }
+    return false
+  }
+  return true
 }
 
 export async function replaysPage() {
